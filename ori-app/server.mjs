@@ -5,6 +5,7 @@ import path from 'node:path';
 const root = process.cwd();
 const sharedRoot = path.resolve(root, '..', 'shared');
 const port = Number(process.env.PORT || 4173);
+const host = process.env.HOST || '0.0.0.0';
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -57,6 +58,6 @@ http
       res.end('Nao encontrado');
     }
   })
-  .listen(port, '127.0.0.1', () => {
-    console.log(`Tarot Ori: http://127.0.0.1:${port}`);
+  .listen(port, host, () => {
+    console.log(`Tarot Ori: http://${host}:${port}`);
   });
