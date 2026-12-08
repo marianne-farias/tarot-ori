@@ -1,0 +1,13 @@
+{
+  "name": "tarot-ori-backend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "worker": "node src/worker-entry.mjs",
+    "worker:once": "node src/worker-entry.mjs --once"
+  }
+}

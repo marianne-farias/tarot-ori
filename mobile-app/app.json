@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Tarot Ori",
+    "slug": "tarot-ori",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "assetBundlePatterns": [
+      "**/*"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#121018"
+      }
+    }
+  }
+}

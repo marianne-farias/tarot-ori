@@ -1,0 +1,8 @@
+**/.env
+**/.env.*
+!**/.env.example
+supabase/.temp/
+node_modules/
+dist/
+.tmp-doc-review/
+ori-app/public/config.js

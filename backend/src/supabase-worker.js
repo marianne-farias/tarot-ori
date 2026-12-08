@@ -1,0 +1,131 @@
+import { randomUUID } from 'node:crypto';
+
+function asIn(values) {
+  return `(${values.map((value) => String(value).replaceAll(',', '')).join(',')})`;
+}
+
+export class SupabaseWorkerRepository {
+  constructor({ url = process.env.SUPABASE_URL, serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY, fetchImpl = globalThis.fetch } = {}) {
+    this.url = String(url || '').replace(/\/$/, '');
+    this.serviceRoleKey = serviceRoleKey;
+    this.fetchImpl = fetchImpl;
+  }
+
+  async request(path, options = {}) {
+    if (!this.url || !this.serviceRoleKey) throw new Error('Supabase worker credentials are not configured.');
+    const response = await this.fetchImpl(`${this.url}/rest/v1/${path}`, {
+      ...options,
+      headers: {
+        apikey: this.serviceRoleKey,
+        authorization: `Bearer ${this.serviceRoleKey}`,
+        'content-type': 'application/json',
+        ...(options.headers || {})
+      }
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      const error = new Error(payload?.message || payload?.hint || `Supabase request failed: ${response.status}`);
+      error.code = payload?.code || 'supabase_request_failed';
+      throw error;
+    }
+    return payload;
+  }
+
+  async rpc(name, body) {
+    return this.request(`rpc/${name}`, { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async claimJourneyQuestionJob(workerId = randomUUID()) {
+    const rows = await this.rpc('claim_journey_question_job', { p_worker_id: workerId });
+    return Array.isArray(rows) ? rows[0] || null : rows;
+  }
+
+  async loadQuestionContext(questionId) {
+    const questions = await this.request(`journey_questions?select=id,user_id,status,prompt,consent_version,local_day&id=eq.${questionId}`);
+    const question = questions?.[0];
+    if (!question) throw new Error('Journey question not found.');
+
+    const refs = await this.request(`journey_question_sources?select=source_type,source_id,source_version&question_id=eq.${questionId}`);
+    const diaryRefs = refs.filter((ref) => ref.source_type !== 'reading');
+    const readingRefs = refs.filter((ref) => ref.source_type === 'reading');
+    const sources = [];
+
+    if (diaryRefs.length) {
+      const ids = diaryRefs.map((ref) => ref.source_id);
+      const diaryRows = await this.request(`diary_entries?select=id,type,title,body,occurred_at,version&id=in.${asIn(ids)}`);
+      for (const row of diaryRows || []) {
+        sources.push({
+          sourceId: row.id,
+          sourceType: row.type,
+          sourceVersion: row.version,
+          occurredAt: row.occurred_at,
+          title: row.title,
+          body: row.body
+        });
+      }
+    }
+
+    if (readingRefs.length) {
+      const readingIds = readingRefs.map((ref) => ref.source_id);
+      const readings = await this.request(`reading_sessions?select=id,catalog_version_id,spread_id,intention,version,completed_at&id=in.${asIn(readingIds)}`);
+      const positions = await this.request(`reading_positions?select=reading_id,position_number,card_id,orientation,reflection&reading_id=in.${asIn(readingIds)}`);
+      const catalogIds = [...new Set((readings || []).map((reading) => reading.catalog_version_id))];
+      const cardIds = [...new Set((positions || []).map((position) => position.card_id))];
+      const cards = catalogIds.length && cardIds.length
+        ? await this.request(`cards?select=catalog_version_id,card_id,official_name,editorial_title,keywords,force_text,reversed_text,cultural_attributes&catalog_version_id=in.${asIn(catalogIds)}&card_id=in.${asIn(cardIds)}`)
+        : [];
+
+      for (const reading of readings || []) {
+        const readingPositions = (positions || [])
+          .filter((position) => position.reading_id === reading.id)
+          .sort((a, b) => a.position_number - b.position_number)
+          .map((position) => {
+            const card = (cards || []).find((item) => item.catalog_version_id === reading.catalog_version_id && item.card_id === position.card_id);
+            return {
+              position: position.position_number,
+              cardId: position.card_id,
+              orientation: position.orientation,
+              reflection: position.reflection || null,
+              name: card?.official_name || position.card_id,
+              editorialTitle: card?.editorial_title || null,
+              keywords: card?.keywords || [],
+              text: position.orientation === 'reversed' ? card?.reversed_text : card?.force_text
+            };
+          });
+        const ref = readingRefs.find((item) => item.source_id === reading.id);
+        sources.push({
+          sourceId: reading.id,
+          sourceType: 'reading',
+          sourceVersion: ref?.source_version || reading.version,
+          occurredAt: reading.completed_at,
+          title: reading.spread_id,
+          body: reading.intention || '',
+          reading: { spreadId: reading.spread_id, cards: readingPositions }
+        });
+      }
+    }
+
+    const consents = await this.request(`consents?select=scope,granted_at,revoked_at&user_id=eq.${question.user_id}&purpose=eq.journey_ai&policy_version=eq.journey-ai-v1&limit=1`);
+    const consent = consents?.[0];
+    return {
+      question: { id: question.id, status: question.status, prompt: question.prompt, sourceIds: refs.map((ref) => ref.source_id) },
+      sources,
+      consent: {
+        granted: Boolean(consent?.granted_at && !consent?.revoked_at),
+        includeDiary: consent?.scope?.include_diary !== false,
+        includeDreams: consent?.scope?.include_dreams === true,
+        includeReadings: consent?.scope?.include_readings !== false
+      }
+    };
+  }
+
+  async finishJourneyQuestionJob({ jobId, executionToken, status, answer = null, errorCode = null }) {
+    return this.rpc('finish_journey_question_job', {
+      p_job_id: jobId,
+      p_execution_token: executionToken,
+      p_status: status,
+      p_answer: answer,
+      p_error_code: errorCode
+    });
+  }
+}

@@ -1,0 +1,237 @@
+const config = window.__TAROT_ORI_CONFIG__ || {};
+const supabaseUrl = String(config.supabaseUrl || '').trim();
+const supabasePublishableKey = String(config.supabasePublishableKey || '').trim();
+
+let client;
+
+export const supabaseConfigured = Boolean(supabaseUrl && supabasePublishableKey);
+
+export async function fetchCampaignConfig(slug = 'jornada-2027') {
+  const supabase = await getClient();
+  return supabase.from('campaigns').select('slug,status,starts_at,analysis_at,closing_at,ends_at,config,updated_at').eq('slug', slug).maybeSingle();
+}
+
+export async function getCampaignParticipant(slug = 'jornada-2027') {
+  const supabase = await getClient();
+  return supabase.from('campaign_participants').select('campaign_slug,status,intention,joined_at,last_seen_at').eq('campaign_slug', slug).maybeSingle();
+}
+
+export async function joinCampaign(slug, intention = '') {
+  const supabase = await getClient();
+  return supabase.rpc('join_campaign', { p_campaign_slug: slug, p_intention: intention || null });
+}
+
+export async function tagReadingCampaign(sessionId, slug) {
+  const supabase = await getClient();
+  return supabase.rpc('touch_campaign_reading', { p_session_id: sessionId, p_campaign_slug: slug });
+}
+
+async function getClient() {
+  if (!supabaseConfigured) {
+    throw new Error('O Tarot Ori ainda não está conectado ao Supabase.');
+  }
+
+  if (!client) {
+    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
+    client = createClient(supabaseUrl, supabasePublishableKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true
+      }
+    });
+  }
+
+  return client;
+}
+
+export async function sendAccessCode(email) {
+  const supabase = await getClient();
+  return supabase.auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: true,
+      emailRedirectTo: window.location.origin
+    }
+  });
+}
+
+export async function verifyAccessCode(email, token) {
+  const supabase = await getClient();
+  return supabase.auth.verifyOtp({ email, token, type: 'email' });
+}
+
+export async function getCurrentSession() {
+  const supabase = await getClient();
+  return supabase.auth.getSession();
+}
+
+export async function signOut() {
+  const supabase = await getClient();
+  return supabase.auth.signOut();
+}
+
+export async function subscribeToAuthChanges(callback) {
+  const supabase = await getClient();
+  return supabase.auth.onAuthStateChange(callback);
+}
+
+async function getCurrentUser(supabase) {
+  const { data, error } = await supabase.auth.getUser();
+  if (error) throw error;
+  if (!data.user) throw new Error('Sessão não encontrada.');
+  return data.user;
+}
+
+export async function fetchAccount() {
+  const supabase = await getClient();
+  const user = await getCurrentUser(supabase);
+  const [profileResult, listeningResult, diaryResult, consentResult] = await Promise.all([
+    supabase.from('profiles').select('display_name,auto_save_readings,reduced_motion').eq('user_id', user.id).maybeSingle(),
+    supabase.from('first_listening').select('status,questionnaire_version,answers,intention,started_at,completed_at').eq('user_id', user.id).maybeSingle(),
+    supabase.from('diary_entries').select('id,type,title,body,occurred_at,source_reading_id,source_question_id,campaign_slug,version,updated_at').eq('user_id', user.id).order('occurred_at', { ascending: false }).order('id', { ascending: false }),
+    supabase.from('consents').select('purpose,policy_version,scope,granted_at,revoked_at,updated_at').eq('user_id', user.id).eq('purpose', 'journey_ai').eq('policy_version', 'journey-ai-v1').maybeSingle()
+  ]);
+  if (profileResult.error) throw profileResult.error;
+  if (listeningResult.error) throw listeningResult.error;
+  if (diaryResult.error) throw diaryResult.error;
+  if (consentResult.error) throw consentResult.error;
+  return { user, profile: profileResult.data, firstListening: listeningResult.data, diary: diaryResult.data || [], aiConsent: consentResult.data };
+}
+
+export async function createDiaryEntry({ type, title, body, occurredAt, sourceReadingId = null, sourceQuestionId = null, campaignSlug = null }) {
+  const supabase = await getClient();
+  const user = await getCurrentUser(supabase);
+  return supabase.from('diary_entries').insert({
+    user_id: user.id,
+    type,
+    title,
+    body,
+    occurred_at: occurredAt,
+    source_reading_id: sourceReadingId,
+    source_question_id: sourceQuestionId,
+    campaign_slug: campaignSlug
+  }).select('id,type,title,body,occurred_at,source_reading_id,source_question_id,campaign_slug,version,updated_at').single();
+}
+
+export async function updateDiaryEntry(id, { type, title, body, occurredAt, sourceReadingId = null, sourceQuestionId = null, campaignSlug = null, version = 1 }) {
+  const supabase = await getClient();
+  const user = await getCurrentUser(supabase);
+  return supabase.from('diary_entries').update({
+    type,
+    title,
+    body,
+    occurred_at: occurredAt,
+    source_reading_id: sourceReadingId,
+    source_question_id: sourceQuestionId,
+    campaign_slug: campaignSlug,
+    version: version + 1
+  }).eq('id', id).eq('user_id', user.id).eq('version', version).select('id,type,title,body,occurred_at,source_reading_id,source_question_id,campaign_slug,version,updated_at').single();
+}
+
+export async function deleteDiaryEntry(id) {
+  const supabase = await getClient();
+  const user = await getCurrentUser(supabase);
+  return supabase.from('diary_entries').delete().eq('id', id).eq('user_id', user.id);
+}
+
+export async function saveProfile(displayName) {
+  const supabase = await getClient();
+  const user = await getCurrentUser(supabase);
+  return supabase.from('profiles').upsert({
+    user_id: user.id,
+    display_name: displayName || null
+  }, { onConflict: 'user_id' }).select('display_name,auto_save_readings,reduced_motion').single();
+}
+
+export async function saveFirstListening({ status, answers, intention }) {
+  const supabase = await getClient();
+  const user = await getCurrentUser(supabase);
+  const payload = {
+    user_id: user.id,
+    status,
+    questionnaire_version: 1,
+    answers,
+    intention: intention || null
+  };
+  if (status === 'completed') payload.completed_at = new Date().toISOString();
+  if (status === 'skipped') payload.completed_at = null;
+  return supabase.from('first_listening').upsert(payload, { onConflict: 'user_id' }).select('status,questionnaire_version,answers,intention,started_at,completed_at').single();
+}
+
+export async function saveJourneyConsent({ granted, includeDiary = true, includeDreams = false, includeReadings = true }) {
+  const supabase = await getClient();
+  return supabase.rpc('set_journey_ai_consent', {
+    p_granted: Boolean(granted),
+    p_include_diary: Boolean(includeDiary),
+    p_include_dreams: Boolean(includeDreams),
+    p_include_readings: Boolean(includeReadings)
+  });
+}
+
+export async function admitJourneyQuestion(prompt, sourceIds = [], idempotencyKey) {
+  const supabase = await getClient();
+  return supabase.rpc('admit_journey_question', {
+    p_prompt: prompt,
+    p_source_ids: sourceIds,
+    p_idempotency_key: idempotencyKey
+  });
+}
+
+export async function getJourneyQuestion(questionId) {
+  const supabase = await getClient();
+  const [questionResult, savedResult] = await Promise.all([
+    supabase.from('journey_questions').select('id,status,prompt,answer,created_at,completed_at').eq('id', questionId).maybeSingle(),
+    supabase.from('diary_entries').select('id').eq('source_question_id', questionId).eq('type', 'journey_answer').limit(1).maybeSingle()
+  ]);
+  if (questionResult.error) return questionResult;
+  if (savedResult.error) return { data: questionResult.data, error: savedResult.error };
+  return { data: questionResult.data ? { ...questionResult.data, savedEntryId: savedResult.data?.id || null } : null, error: null };
+}
+
+export async function createReadingSession(spreadId, intention = '') {
+  const supabase = await getClient();
+  return supabase.rpc('create_reading_session', {
+    p_spread_id: spreadId,
+    p_intention: intention || null
+  });
+}
+
+export async function getReadingSession(sessionId) {
+  const supabase = await getClient();
+  return supabase.rpc('get_reading_session', { p_session_id: sessionId });
+}
+
+export async function revealReadingPosition(sessionId, expectedPosition) {
+  const supabase = await getClient();
+  return supabase.rpc('reveal_reading_position', {
+    p_session_id: sessionId,
+    p_expected_position: expectedPosition
+  });
+}
+
+export async function setReadingSaved(sessionId, saved = true) {
+  const supabase = await getClient();
+  return supabase.rpc('set_reading_saved', {
+    p_session_id: sessionId,
+    p_saved: saved
+  });
+}
+
+export function readableAuthError(error) {
+  const message = String(error?.message || '').toLowerCase();
+  if (message.includes('rate limit')) return 'Muitas tentativas. Aguarde alguns minutos e tente novamente.';
+  if (message.includes('invalid') || message.includes('expired') || message.includes('otp') || message.includes('token')) return 'Esse código não é válido, expirou ou não corresponde ao último e-mail enviado. Solicite outro e use somente o código da mensagem mais recente.';
+  if (message.includes('email')) return 'Confira o endereço de e-mail e tente novamente.';
+  return 'Não foi possível concluir agora. Tente novamente em instantes.';
+}
+
+export function readableReadingError(error) {
+  const message = String(error?.message || '').toLowerCase();
+  if (message.includes('catalog_unavailable') || message.includes('catalog_insufficient')) return 'O catálogo ainda não está disponível. Confira a publicação do catálogo no Supabase.';
+  if (message.includes('invalid_spread')) return 'Esta tiragem ainda não está disponível.';
+  if (message.includes('reading_not_completed')) return 'Revele todas as cartas antes de guardar esta tiragem.';
+  if (message.includes('unauthenticated')) return 'Sua sessão expirou. Entre novamente para continuar.';
+  if (message.includes('reading_not_found')) return 'Esta leitura não foi encontrada ou não pertence a esta conta.';
+  return 'Não foi possível iniciar esta leitura agora. Tente novamente em instantes.';
+}
