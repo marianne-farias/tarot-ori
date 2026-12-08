@@ -122,6 +122,22 @@ function addAiConsentPanel(){const grid=document.querySelector('.profile-grid');
 const aiConsentObserver=new MutationObserver(addAiConsentPanel);aiConsentObserver.observe(app,{childList:true});
 app.addEventListener('submit',async e=>{if(e.target.id!=='ai-consent-form')return;e.preventDefault();const form=e.target;const next={granted:form.elements.granted.checked,includeDiary:form.elements.includeDiary.checked,includeDreams:form.elements.includeDreams.checked,includeReadings:form.elements.includeReadings.checked};const previous={...state.aiConsent};aiConsentBusy=true;render();try{if(supabaseConfigured&&authSession){const {error}=await saveJourneyConsent(next);if(error)throw error;}state.aiConsent=next;commit();toast(next.granted?'Preferências da Jornada salvas.':'Autorização da Jornada retirada.');}catch{state.aiConsent=previous;toast('Não foi possível salvar suas preferências da Jornada agora.');}finally{aiConsentBusy=false;render();}},true);
 const deckLabelObserver=new MutationObserver(()=>{const option=document.querySelector('#reading-deck option');if(option){option.value='completo';option.textContent='Baralho completo · 78 cartas';}});deckLabelObserver.observe(app,{childList:true});
+let accountDiarySyncRunning=false;
+async function syncLocalDiaryEntries(){
+  if(accountDiarySyncRunning||!supabaseConfigured||!authSession)return;
+  accountDiarySyncRunning=true;
+  try{
+    const pending=state.entries.filter(entry=>!entry.remoteId);
+    for(const entry of pending)await syncDiaryEntry(entry);
+  }finally{
+    accountDiarySyncRunning=false;
+  }
+}
+const originalHydrateAccount=hydrateAccount;
+hydrateAccount=async function(){
+  await originalHydrateAccount();
+  await syncLocalDiaryEntries();
+};
 const originalStartServerReading=startServerReading;
 startServerReading=async function(){
   if(draw?.serverPending&&!draw?.serverSessionId)draw.serverPending=false;
