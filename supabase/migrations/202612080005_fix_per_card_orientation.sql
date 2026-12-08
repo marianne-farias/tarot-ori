@@ -80,7 +80,7 @@ begin
 
   -- Select the cards first. Orientation is assigned below in a PL/pgSQL loop
   -- so random() is evaluated independently for every position.
-  select coalesce(jsonb_agg(jsonb_build_object('card_id', c.card_id) order by ordinal), '[]'::jsonb)
+  select coalesce(jsonb_agg(jsonb_build_object('card_id', drawn.card_id) order by drawn.ordinal), '[]'::jsonb)
   into v_draw_state
   from (
     select c.card_id,
