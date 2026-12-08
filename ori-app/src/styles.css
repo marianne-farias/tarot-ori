@@ -1096,6 +1096,9 @@ main#main {
   border-radius:8px;
   aspect-ratio:827/1417
 }
+.reveal-card img.is-reversed {
+  transform:rotate(180deg)
+}
 .reveal-card.revealed {
   animation:reveal .55s ease
 }
