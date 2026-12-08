@@ -228,6 +228,8 @@ export function readableAuthError(error) {
 
 export function readableReadingError(error) {
   const message = String(error?.message || '').toLowerCase();
+  if (message.includes('reading_timeout') || message.includes('failed to fetch') || message.includes('networkerror')) return 'A leitura demorou mais do que o esperado. Confira sua conexão e tente novamente.';
+  if (message.includes('function') && message.includes('does not exist')) return 'O banco ainda não está com as funções da tiragem atualizadas. Execute as migrações do Supabase.';
   if (message.includes('catalog_unavailable') || message.includes('catalog_insufficient')) return 'O catálogo ainda não está disponível. Confira a publicação do catálogo no Supabase.';
   if (message.includes('invalid_spread')) return 'Esta tiragem ainda não está disponível.';
   if (message.includes('reading_not_completed')) return 'Revele todas as cartas antes de guardar esta tiragem.';
