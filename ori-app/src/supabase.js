@@ -202,6 +202,39 @@ export async function getReadingSession(sessionId) {
   return supabase.rpc('get_reading_session', { p_session_id: sessionId });
 }
 
+export async function fetchSavedReadings(limit = 50) {
+  const supabase = await getClient();
+  const { data: sessions, error } = await supabase.from('reading_sessions')
+    .select('id,spread_id,intention,local_day,is_saved,status,campaign_slug,created_at')
+    .eq('is_saved', true)
+    .eq('status', 'completed')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) return { data: null, error };
+
+  const readings = [];
+  for (const session of sessions || []) {
+    const result = await getReadingSession(session.id);
+    if (result.error) return { data: null, error: result.error };
+    const row = Array.isArray(result.data) ? result.data[0] : result.data;
+    const positions = (row?.revealed_positions || []).slice().sort((a, b) => Number(a.position) - Number(b.position));
+    if (!row || positions.length !== Number(row.total)) continue;
+    readings.push({
+      id: `remote-${session.id}`,
+      date: session.created_at,
+      localDay: session.local_day,
+      spread: session.spread_id,
+      question: session.intention || '',
+      cards: positions.map(position => position.card_id),
+      orientations: positions.map(position => position.orientation === 'reversed' ? 'reversed' : 'upright'),
+      note: '',
+      remoteSessionId: session.id,
+      campaignSlug: session.campaign_slug || null
+    });
+  }
+  return { data: readings, error: null };
+}
+
 export async function revealReadingPosition(sessionId, expectedPosition) {
   const supabase = await getClient();
   return supabase.rpc('reveal_reading_position', {
