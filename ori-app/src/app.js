@@ -21,7 +21,7 @@ const todayLabel=()=>new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'
 const btn=(text,action,cls='primary',extra='')=>`<button class="btn ${cls}" data-action="${action}" ${extra}>${text}</button>`;
 function toast(text){const el=document.querySelector('#toast');el.textContent=text;el.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('visible'),3600);}
 function commit(){if(storageBlocked){toast('Seus dados não foram salvos. Exporte uma cópia em Seu espaço.');return false;}try{saveState(localStorage,state);saveFailed=false;return true;}catch{saveFailed=true;toast('Não foi possível salvar neste navegador. Exporte seus dados em Seu espaço.');return false;}}
-function navigate(route){if(location.hash==='#'+route)render();else location.hash=route;}
+function navigate(route){if(route.startsWith('journey/')&&!route.includes('?')&&location.hash.includes('?campaign='))route+=location.hash.slice(location.hash.indexOf('?campaign='));if(location.hash==='#'+route)render();else location.hash=route;}
 const protectedRoutes=['listen','home','read','draw','reading','library','card','journal','history','journey','profile','about'];
 function isProtectedRoute(value){return protectedRoutes.some(prefix=>value===prefix||value.startsWith(`${prefix}/`)||value.startsWith(`${prefix}?`));}
 function route(){const requested=location.hash.slice(1);const fallback=state.onboarded?'home':'splash';if(supabaseConfigured&&authReady&&!authSession&&isProtectedRoute(requested||fallback))return 'auth';if(supabaseConfigured&&!authReady&&isProtectedRoute(requested))return 'auth';return requested||fallback;}
@@ -67,7 +67,7 @@ const typeNames={reflexao:'Reflexão',sonho:'Sonho',intuicao:'Intuição',jornad
 const userTypeNames={reflexao:'Reflexão',sonho:'Sonho',intuicao:'Intuição'};
 const remoteDiaryTypes={reflexao:'reflection',sonho:'dream',intuicao:'intuition',jornada:'journey_answer'};
 const localDiaryTypes={reflection:'reflexao',dream:'sonho',intuition:'intuicao',journey_answer:'jornada'};
-function currentCampaignSlug(){return state.campaign.slug||null;}
+function currentCampaignSlug(){return journeyQuestion?.campaign_slug||state.campaign.slug||null;}
 function remoteDiaryPayload(entry){const reading=entry.reading?state.readings.find(item=>item.id===entry.reading):null;return {type:remoteDiaryTypes[entry.type]||'reflection',title:entry.title,body:entry.body,occurredAt:entry.date,sourceReadingId:reading?.remoteSessionId||null,sourceQuestionId:entry.sourceQuestionId||null,campaignSlug:entry.campaignSlug||null};}
 function remoteDiaryEntry(row){const localReading=state.readings.find(item=>item.remoteSessionId===row.source_reading_id);return {id:row.id,remoteId:row.id,remoteVersion:row.version||1,date:row.occurred_at,updatedAt:row.updated_at||row.occurred_at,type:localDiaryTypes[row.type]||'reflexao',title:row.title,body:row.body,reading:localReading?.id||undefined,sourceQuestionId:row.source_question_id||undefined,campaignSlug:row.campaign_slug||undefined};}
 function mergeRemoteDiary(rows=[]){const existing=new Map(state.entries.filter(entry=>entry.remoteId).map(entry=>[entry.remoteId,entry]));const remote=rows.map(row=>({...existing.get(row.id),...remoteDiaryEntry(row)}));const remoteIds=new Set(rows.map(row=>row.id));const localOnly=state.entries.filter(entry=>!entry.remoteId||!remoteIds.has(entry.remoteId));state.entries=[...remote,...localOnly].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));}
@@ -175,6 +175,28 @@ const originalStartServerReading=startServerReading;
 startServerReading=async function(){
   if(draw?.serverPending&&!draw?.serverSessionId)draw.serverPending=false;
   return originalStartServerReading();
+};
+let journeyCampaignSlug=null;
+const originalJourneySources=journeySources;
+journeySources=function(){
+  const sources=originalJourneySources();
+  if(!journeyCampaignSlug)return sources;
+  const campaignEntries=new Set(state.entries.filter(entry=>entry.remoteId&&entry.campaignSlug===journeyCampaignSlug).map(entry=>entry.remoteId));
+  const campaignReadings=new Set(state.readings.filter(reading=>reading.remoteSessionId&&reading.campaignSlug===journeyCampaignSlug).map(reading=>reading.remoteSessionId));
+  return sources.filter(source=>source.type==='reading'?campaignReadings.has(source.id):campaignEntries.has(source.id));
+};
+const originalCampaignPage=campaignPage;
+campaignPage=function(){
+  const html=originalCampaignPage();
+  const phase=campaignPhase(campaignConfig);
+  if(campaignParticipant&&['analysis','retention'].includes(phase))return html.replace('href="#campaign/moment">Abrir Carta do Momento','href="#journey?campaign='+encodeURIComponent(campaignConfig.slug)+'">Abrir análise da Jornada');
+  return html;
+};
+const originalRenderWithJourneyContext=render;
+render=function(){
+  const query=new URLSearchParams(location.hash.split('?')[1]||'');
+  journeyCampaignSlug=query.get('campaign')||null;
+  return originalRenderWithJourneyContext();
 };
 render();
 app.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action;if(action==='auth-open'){authStage='email';authEmail='';authError='';navigate('auth');}else if(action==='auth-back'){authStage='email';authEmail='';authError='';navigate('welcome');}else if(action==='auth-edit-email'){authStage='email';authError='';render();}else if(action==='auth-resend'){requestAuthCode(authEmail);}else if(action==='logout'){logoutAccount();}else if(action==='delete-account'){confirmDialog('Excluir sua conta agora?','Sua conta, tiragens salvas, Diário, Primeira Escuta e dados da Jornada serão removidos. Essa ação não pode ser desfeita.',()=>{void deleteAccount();},'Excluir definitivamente');}});

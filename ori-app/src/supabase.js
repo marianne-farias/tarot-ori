@@ -179,19 +179,21 @@ export async function saveJourneyConsent({ granted, includeDiary = true, include
   });
 }
 
-export async function admitJourneyQuestion(prompt, sourceIds = [], idempotencyKey) {
+export async function admitJourneyQuestion(prompt, sourceIds = [], idempotencyKey, campaignSlug = null) {
   const supabase = await getClient();
+  const routeCampaign = new URLSearchParams(window.location.hash.split('?')[1] || '').get('campaign');
   return supabase.rpc('admit_journey_question', {
     p_prompt: prompt,
     p_source_ids: sourceIds,
-    p_idempotency_key: idempotencyKey
+    p_idempotency_key: idempotencyKey,
+    p_campaign_slug: campaignSlug || routeCampaign || null
   });
 }
 
 export async function getJourneyQuestion(questionId) {
   const supabase = await getClient();
   const [questionResult, savedResult] = await Promise.all([
-    supabase.from('journey_questions').select('id,status,prompt,answer,created_at,completed_at').eq('id', questionId).maybeSingle(),
+    supabase.from('journey_questions').select('id,status,prompt,answer,campaign_slug,created_at,completed_at').eq('id', questionId).maybeSingle(),
     supabase.from('diary_entries').select('id').eq('source_question_id', questionId).eq('type', 'journey_answer').limit(1).maybeSingle()
   ]);
   if (questionResult.error) return questionResult;
@@ -268,6 +270,17 @@ export function readableAuthError(error) {
   if (message.includes('invalid') || message.includes('expired') || message.includes('otp') || message.includes('token')) return 'Esse código não é válido, expirou ou não corresponde ao último e-mail enviado. Solicite outro e use somente o código da mensagem mais recente.';
   if (message.includes('email')) return 'Confira o endereço de e-mail e tente novamente.';
   return 'Não foi possível concluir agora. Tente novamente em instantes.';
+}
+
+export function readableJourneyError(error) {
+  const message = String(error?.message || '').toLowerCase();
+  if (message.includes('entitlement_required')) return 'Esta Jornada faz parte do Ori+.';
+  if (message.includes('campaign_participant_required')) return 'Entre na Jornada da campanha antes de continuar.';
+  if (message.includes('campaign_not_active') || message.includes('campaign_outside_window')) return 'Esta campanha nÃ£o estÃ¡ aberta para novas perguntas.';
+  if (message.includes('consent_required')) return 'Ative a autorizaÃ§Ã£o da Jornada no seu Perfil para continuar.';
+  if (message.includes('quota_reserved')) return 'VocÃª jÃ¡ fez uma pergunta da Jornada hoje. Tente novamente amanhÃ£.';
+  if (message.includes('source_not_allowed')) return 'Uma das fontes escolhidas nÃ£o estÃ¡ disponÃ­vel para esta Jornada.';
+  return 'NÃ£o foi possÃ­vel iniciar esta pergunta agora. Tente novamente em instantes.';
 }
 
 export function readableReadingError(error) {
