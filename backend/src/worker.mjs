@@ -7,6 +7,29 @@ const pollIntervalMs = Number(process.env.WORKER_POLL_INTERVAL_MS || 5000);
 const once = process.argv.includes('--once');
 
 export async function runWorkerOnce({ repository = new SupabaseWorkerRepository(), provider = new OpenAIJourneyProvider() } = {}) {
+  if (repository.claimAccountDeleteJob) {
+    const deletionJob = await repository.claimAccountDeleteJob();
+    if (deletionJob) {
+      try {
+        await repository.deleteAuthUser(deletionJob.user_id);
+        await repository.finishAccountDeleteJob({
+          jobId: deletionJob.job_id,
+          executionToken: deletionJob.execution_token,
+          status: 'completed'
+        });
+        return { status: 'account_deleted', userId: deletionJob.user_id };
+      } catch (error) {
+        await repository.finishAccountDeleteJob({
+          jobId: deletionJob.job_id,
+          executionToken: deletionJob.execution_token,
+          status: 'failed',
+          errorCode: error.code || 'account_delete_failed'
+        });
+        return { status: 'account_delete_failed', userId: deletionJob.user_id, errorCode: error.code || 'account_delete_failed' };
+      }
+    }
+  }
+
   const job = await repository.claimJourneyQuestionJob();
   if (!job) return { status: 'idle' };
   try {

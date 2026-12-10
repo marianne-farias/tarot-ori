@@ -35,8 +35,29 @@ export class SupabaseWorkerRepository {
     return this.request(`rpc/${name}`, { method: 'POST', body: JSON.stringify(body) });
   }
 
+  async deleteAuthUser(userId) {
+    if (!this.url || !this.serviceRoleKey) throw new Error('Supabase worker credentials are not configured.');
+    const response = await this.fetchImpl(`${this.url}/auth/v1/admin/users/${encodeURIComponent(userId)}`, {
+      method: 'DELETE',
+      headers: {
+        apikey: this.serviceRoleKey,
+        authorization: `Bearer ${this.serviceRoleKey}`
+      }
+    });
+    if (response.ok || response.status === 404) return true;
+    const payload = await response.json().catch(() => null);
+    const error = new Error(payload?.msg || payload?.message || `Supabase Auth deletion failed: ${response.status}`);
+    error.code = payload?.code || 'auth_delete_failed';
+    throw error;
+  }
+
   async claimJourneyQuestionJob(workerId = randomUUID()) {
     const rows = await this.rpc('claim_journey_question_job', { p_worker_id: workerId });
+    return Array.isArray(rows) ? rows[0] || null : rows;
+  }
+
+  async claimAccountDeleteJob(workerId = randomUUID()) {
+    const rows = await this.rpc('claim_account_delete_job', { p_worker_id: workerId });
     return Array.isArray(rows) ? rows[0] || null : rows;
   }
 
@@ -125,6 +146,15 @@ export class SupabaseWorkerRepository {
       p_execution_token: executionToken,
       p_status: status,
       p_answer: answer,
+      p_error_code: errorCode
+    });
+  }
+
+  async finishAccountDeleteJob({ jobId, executionToken, status, errorCode = null }) {
+    return this.rpc('finish_account_delete_job', {
+      p_job_id: jobId,
+      p_execution_token: executionToken,
+      p_status: status,
       p_error_code: errorCode
     });
   }

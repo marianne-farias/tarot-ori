@@ -13,10 +13,12 @@ Supabase is now the selected backend provider for the web launch.
 7. Run `migrations/202611260002_inverted_draws.sql` to enable the 20% reversed-card rule in server-side draws.
 8. Run `migrations/202611260003_journey_ai_consent.sql` to enable explicit AI consent and source scope.
 9. Run `migrations/202611260004_journey_question_admission.sql` to enable daily Journey question admission, idempotency and quota reservation.
-10. Enable email OTP in Authentication settings.
-11. Configure the email sender and redirect URL for the web app.
-12. Keep the project URL and publishable key in the web deployment environment.
-13. Keep the service-role key only in the server environment. Never put the service-role key in browser code.
+10. Run `migrations/202612100001_phase0_rls_hardening.sql` to restore read access for the user's saved readings and make Journey question answers server-owned.
+11. Run `migrations/202612100002_account_deletion.sql` to enable immediate account deletion through the worker.
+12. Enable email OTP in Authentication settings.
+13. Configure the email sender and redirect URL for the web app.
+14. Keep the project URL and publishable key in the web deployment environment.
+15. Keep the service-role key only in the server environment. Never put the service-role key in browser code.
 
 ## Environment values
 
@@ -38,6 +40,6 @@ sent to the browser or mobile bundle.
 
 ## Current migration boundary
 
-The migration creates the database contract and Row Level Security policies. API handlers still
-need to be implemented around it so the browser cannot create cards, choose a card ID, bypass
-entitlements or call the AI provider directly.
+The migration creates the database contract and Row Level Security policies. The account deletion
+request is queued in `jobs`; the Railway worker must be deployed and running with the Supabase
+service-role key for the Auth user and its cascading application data to be removed.

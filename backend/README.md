@@ -28,6 +28,7 @@ the server boundary is explicit before credentials are introduced.
 - `src/openai-journey.js` is the server-only OpenAI Responses adapter. Keep `OPENAI_API_KEY` out of browser, mobile and repository code.
 - `src/journey-worker.js` processes an admitted question through the prompt contract and persists either a completed answer or `needs_context`.
 - `src/worker.mjs` claims pending Supabase jobs and runs the OpenAI worker. Use `npm run worker:once` for a single test cycle or `npm run worker` for polling.
+- The same worker prioritizes `account_delete` jobs and removes the Supabase Auth user with the server-only service-role credential. The account deletion migration must be applied before exposing the button in production.
 
 ## Next implementation step
 

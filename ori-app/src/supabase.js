@@ -71,6 +71,11 @@ export async function signOut() {
   return supabase.auth.signOut();
 }
 
+export async function requestAccountDeletion() {
+  const supabase = await getClient();
+  return supabase.rpc('request_account_deletion');
+}
+
 export async function subscribeToAuthChanges(callback) {
   const supabase = await getClient();
   return supabase.auth.onAuthStateChange(callback);
