@@ -1,5 +1,8 @@
 {
   "name": "tarot-ori-workspace",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "supabase": "^3.6.0"
+  }
 }
