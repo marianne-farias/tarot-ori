@@ -15,10 +15,11 @@ Supabase is now the selected backend provider for the web launch.
 9. Run `migrations/202611260004_journey_question_admission.sql` to enable daily Journey question admission, idempotency and quota reservation.
 10. Run `migrations/202612100001_phase0_rls_hardening.sql` to restore read access for the user's saved readings and make Journey question answers server-owned.
 11. Run `migrations/202612100002_account_deletion.sql` to enable immediate account deletion through the worker.
-12. Enable email OTP in Authentication settings.
-13. Configure the email sender and redirect URL for the web app.
-14. Keep the project URL and publishable key in the web deployment environment.
-15. Keep the service-role key only in the server environment. Never put the service-role key in browser code.
+12. Run `migrations/202612100003_account_export.sql` to enable authenticated export of account data.
+13. Enable email OTP in Authentication settings.
+14. Configure the email sender and redirect URL for the web app.
+15. Keep the project URL and publishable key in the web deployment environment.
+16. Keep the service-role key only in the server environment. Never put the service-role key in browser code.
 
 ## Environment values
 

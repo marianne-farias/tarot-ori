@@ -76,6 +76,11 @@ export async function requestAccountDeletion() {
   return supabase.rpc('request_account_deletion');
 }
 
+export async function exportAccountData() {
+  const supabase = await getClient();
+  return supabase.rpc('export_account_data');
+}
+
 export async function subscribeToAuthChanges(callback) {
   const supabase = await getClient();
   return supabase.auth.onAuthStateChange(callback);
@@ -258,7 +263,8 @@ export async function setReadingSaved(sessionId, saved = true) {
 
 export function readableAuthError(error) {
   const message = String(error?.message || '').toLowerCase();
-  if (message.includes('rate limit')) return 'Muitas tentativas. Aguarde alguns minutos e tente novamente.';
+  const code = String(error?.code || '').toLowerCase();
+  if (code === 'over_email_send_rate_limit' || message.includes('only request this after') || message.includes('rate limit')) return 'Aguarde alguns segundos antes de solicitar outro código para este e-mail.';
   if (message.includes('invalid') || message.includes('expired') || message.includes('otp') || message.includes('token')) return 'Esse código não é válido, expirou ou não corresponde ao último e-mail enviado. Solicite outro e use somente o código da mensagem mais recente.';
   if (message.includes('email')) return 'Confira o endereço de e-mail e tente novamente.';
   return 'Não foi possível concluir agora. Tente novamente em instantes.';

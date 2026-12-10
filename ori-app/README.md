@@ -31,7 +31,7 @@ A porta fica limitada a este computador. O endereço não é um link público e 
 - Pergunta de conexão com as palavras escolhidas na Primeira Escuta.
 - Biblioteca com 78 imagens extraídas do PDF, filtros por naipe, busca por nome/palavra-chave e favoritas.
 - Diário de reflexões, sonhos e intuições, com criação, edição, exclusão, busca, filtros e vínculo com leituras ou cartas.
-- Exportação JSON, restauração validada com confirmação e exclusão dos dados locais com confirmação.
+- Exportação completa da conta em JSON, restauração local validada com confirmação e exclusão imediata da conta com confirmação.
 - Rascunho de diário e tiragem em andamento preservados durante a sessão da aba.
 - Entrada por e-mail com código de acesso de uso único via Supabase Auth e Resend.
 - Perfil, Primeira Escuta e registros do Diário sincronizados com Supabase para a conta autenticada, com cache local de contingência.
