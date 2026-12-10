@@ -1,6 +1,7 @@
 const config = window.__TAROT_ORI_CONFIG__ || {};
 const supabaseUrl = String(config.supabaseUrl || '').trim();
 const supabasePublishableKey = String(config.supabasePublishableKey || '').trim();
+export const billingApiUrl = String(config.billingApiUrl || '').replace(/\/$/, '');
 
 let client;
 
@@ -64,6 +65,27 @@ export async function verifyAccessCode(email, token) {
 export async function getCurrentSession() {
   const supabase = await getClient();
   return supabase.auth.getSession();
+}
+
+export async function createOriPlusCheckout(planCode) {
+  if (!billingApiUrl) throw new Error('billing_not_configured');
+  const { data, error } = await getCurrentSession();
+  if (error || !data?.session?.access_token) throw error || new Error('unauthenticated');
+  const response = await fetch(`${billingApiUrl}/v1/billing/checkout`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${data.session.access_token}`,
+      'content-type': 'application/json'
+    },
+    body: JSON.stringify({ planCode })
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(payload?.error || 'billing_failed');
+    error.code = payload?.error || 'billing_failed';
+    throw error;
+  }
+  return payload;
 }
 
 export async function signOut() {

@@ -30,6 +30,21 @@ the server boundary is explicit before credentials are introduced.
 - `src/worker.mjs` claims pending Supabase jobs and runs the OpenAI worker. Use `npm run worker:once` for a single test cycle or `npm run worker` for polling.
 - The same worker prioritizes `account_delete` jobs and removes the Supabase Auth user with the server-only service-role credential. The account deletion migration must be applied before exposing the button in production.
 
+## Asaas billing service
+
+`src/server.mjs` is a separate Railway service from the worker. It exposes:
+
+- `GET /v1/billing/plans` for the published Ori+ plan values.
+- `POST /v1/billing/checkout` to create a server-side Asaas Checkout after validating the Supabase session.
+- `POST /webhooks/asaas` to receive authenticated, idempotent Asaas events.
+
+Keep `ASAAS_API_KEY`, `ASAAS_WEBHOOK_AUTH_TOKEN` and `SUPABASE_SERVICE_ROLE_KEY` only in the
+Railway backend service. The browser receives only the public billing service URL and the hosted
+Checkout link. Apply `202612100006_asaas_billing.sql` before starting this service.
+
+For Railway, create a second service from this repository with root directory `backend` and start
+command `npm run server`. The existing worker remains a separate service with `npm run worker`.
+
 ## Next implementation step
 
 Implement the `/v1` handlers against Supabase with transactional repositories. The next vertical
