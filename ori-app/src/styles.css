@@ -65,6 +65,30 @@
 }
 .campaign-join-form textarea { min-height:110px; resize:vertical }
 .campaign-join-form .btn { align-self:center }
+.campaign-progress {
+  position:relative;
+  z-index:1;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  width:min(100%,560px);
+  margin:26px auto 0;
+  padding:18px 22px;
+  border:1px solid var(--line,#d6c8b4);
+  border-radius:12px;
+  background:color-mix(in srgb,var(--white,#fcfaf6) 72%,transparent);
+  text-align:left
+}
+.campaign-progress h2 { margin:3px 0 4px; font-family:var(--serif,Georgia,serif); font-size:30px; font-weight:400 }
+.campaign-progress p:last-child { margin:0; color:var(--muted,#71665c); font-size:14px }
+.campaign-progress-ring { display:grid; place-items:center; width:64px; height:64px; border:1px solid var(--accent,#b06f45); border-radius:50%; color:var(--accent,#b06f45); font-size:15px }
+.campaign-tools { position:relative; z-index:1; display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:16px auto 0 }
+@media (max-width:620px) {
+  .campaign-progress { padding:15px 16px }
+  .campaign-progress h2 { font-size:26px }
+  .campaign-tools { width:100%; flex-direction:column; align-items:stretch }
+  .campaign-tools .btn { width:100% }
+}
 @font-face {
   font-family:OriSans;
   src:url('/assets/sans.ttf') format('truetype');

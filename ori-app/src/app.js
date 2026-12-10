@@ -211,6 +211,28 @@ campaignPage=function(){
     .replace(/Guardando\u00e2\u0080\u00a6/g,'Guardando...')
     .replace(/href="#journey\?campaign=[^"]+"/,'href="#campaign/report"');
 };
+const campaignPageWithSafeText=campaignPage;
+campaignPage=function(){
+  const html=campaignPageWithSafeText();
+  const phase=campaignPhase(campaignConfig);
+  if(!campaignParticipant||!['activation','analysis','retention'].includes(phase))return html;
+  const slug=encodeURIComponent(campaignConfig.slug);
+  const campaignReadings=state.readings.filter(reading=>reading.campaignSlug===campaignConfig.slug);
+  const campaignEntries=state.entries.filter(entry=>entry.campaignSlug===campaignConfig.slug);
+  const distinctDays=new Set([...campaignReadings,...campaignEntries].map(item=>localDate(new Date(item.date))));
+  const elapsed=Math.floor((Date.now()-Date.parse(campaignConfig.startsAt))/86400000)+1;
+  const day=Math.max(1,Math.min(7,Number.isFinite(elapsed)?elapsed:1));
+  const progress=`<section class="campaign-progress"><div><p class="eyebrow">SEU ACOMPANHAMENTO</p><h2>Dia ${day} de 7</h2><p>${distinctDays.size} dia${distinctDays.size===1?'':'s'} guardado${distinctDays.size===1?'':'s'} nesta jornada.</p></div><span class="campaign-progress-ring" aria-label="${day} de 7 dias">${day}/7</span></section>`;
+  const tools=`<div class="campaign-tools"><a class="btn outline" href="#campaign/moment">Carta do dia ${icon('sun')}</a><a class="btn outline" href="#journal/new?campaign=${slug}">Guardar uma reflexão ${icon('book')}</a></div>`;
+  return html.replace('<a class="text-link campaign-back"',progress+tools+'<a class="text-link campaign-back"');
+};
+const originalEntryForm=entryForm;
+entryForm=function(id){
+  const query=new URLSearchParams(location.hash.split('?')[1]||'');
+  const campaignSlug=query.get('campaign');
+  if(id==='new'&&campaignSlug){if(!entryDraft||entryDraft.id!==id)entryDraft={id:'new',title:'',body:'',type:'reflexao',campaignSlug};else entryDraft.campaignSlug=campaignSlug;}
+  return originalEntryForm(id);
+};
 app.addEventListener('click',e=>{
   const button=e.target.closest('[data-action="campaign-closing"]');
   if(!button||!supabaseConfigured||!authSession)return;
