@@ -44,6 +44,16 @@ http
   .createServer(async (req, res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+    if (pathname === '/health') {
+      res.writeHead(200, {
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Tarot-Ori': '1'
+      });
+      res.end(JSON.stringify({ status: 'ok', service: 'tarot-ori-web' }));
+      return;
+    }
       const file = resolveRequest(pathname);
       const body = await readFile(file);
       res.writeHead(200, {
