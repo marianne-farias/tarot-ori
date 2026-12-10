@@ -91,7 +91,7 @@ function profilePage(){return shell(`${heading('CUIDAR DO SEU CAMINHO','Seu espa
 function aboutPage(){return shell(`<a href="#home" class="text-link back-link">${icon('back')} Início</a><article class="narrow-page about-page">${heading('NOSSA ESSÊNCIA','O protagonista é o Ori.')}<p class="serif-text">“O Tarot Ori não pergunta o que o futuro reserva. Ele pergunta o que o seu Ori já sabe.”</p><h2>Um espaço para sua própria sabedoria</h2><p>As cartas oferecem imagens e perguntas para reflexão, alinhamento e autoconhecimento. Elas não preveem o futuro nem decidem por você.</p><h2>Raízes e respeito</h2><p>Inspirado na cosmologia afro-brasileira, com base principal no Candomblé, o Tarot Ori reconhece as forças ancestrais que atravessam a jornada do Ori. As cartas usam títulos simbólicos, sem nomes de orixás.</p><p>É uma ferramenta complementar de reflexão, não um instrumento litúrgico. Não substitui jogo de búzios, Ifá, consultas espirituais ou práticas de terreiro.</p><h2>Uma jornada que pertence a você</h2><p>Não há resposta certa na Primeira Escuta. Você pode pular perguntas, revisitar suas palavras e fazer suas escolhas no seu tempo.</p><h2>Seus registros</h2><p>Quando você entra na conta, seus registros principais são sincronizados com segurança para poderem acompanhar sua jornada em outros aparelhos. Em Seu espaço, você pode exportar uma cópia local, importar dados ou excluir sua conta.</p></article>`,'profile');}
 function empty(title,body,to,label=''){return `<div class="empty-state">${icon('leaf')}<h2>${title}</h2><p>${body}</p>${label?`<a class="btn outline" href="#${to}">${label} ${icon('arrow')}</a>`:''}</div>`;}
 function notFound(){return shell(empty('Este caminho não foi encontrado.','Você pode voltar ao início e continuar sua jornada.','home','Voltar ao início'));}
-function render(){const r=route();const parts=r.split('?')[0].split('/');let html;if(parts[0]==='splash')html=splash();else if(parts[0]==='welcome')html=welcome();else if(parts[0]==='auth')html=authPage();else if(parts[0]==='listen')html=listening();else if(parts[0]==='home')html=home();else if(parts[0]==='read')html=readPage();else if(parts[0]==='draw')html=drawPage();else if(parts[0]==='reading')html=readingPage(parts[1]);else if(parts[0]==='library')html=libraryPage();else if(parts[0]==='card')html=cardPage(parts[1]);else if(parts[0]==='journal')html=parts[1]==='new'||parts[2]==='edit'?entryForm(parts[1]):parts[1]?entryPage(parts[1]):journalPage();else if(parts[0]==='history')html=historyPage();else if(parts[0]==='campaign')html=parts[1]==='moment'?campaignMomentPage():campaignPage();else if(parts[0]==='profile')html=profilePage();else if(parts[0]==='about')html=aboutPage();else html=notFound();app.innerHTML=html;document.title=`Tarot Ori — ${({'home':'Início','journal':'Diário','library':'Biblioteca','read':'Tiragens','profile':'Seu espaço','auth':'Entrar','campaign':'Jornada 2027'})[parts[0]]||'Sua jornada'}`;}
+function render(){const r=route();const parts=r.split('?')[0].split('/');let html;if(parts[0]==='splash')html=splash();else if(parts[0]==='welcome')html=welcome();else if(parts[0]==='auth')html=authPage();else if(parts[0]==='listen')html=listening();else if(parts[0]==='home')html=home();else if(parts[0]==='read')html=readPage();else if(parts[0]==='draw')html=drawPage();else if(parts[0]==='reading')html=readingPage(parts[1]);else if(parts[0]==='library')html=libraryPage();else if(parts[0]==='card')html=cardPage(parts[1]);else if(parts[0]==='journal')html=parts[1]==='new'||parts[2]==='edit'?entryForm(parts[1]):parts[1]?entryPage(parts[1]):journalPage();else if(parts[0]==='history')html=historyPage();else if(parts[0]==='campaign')html=parts[1]==='moment'?campaignMomentPage():parts[1]==='closing'?campaignClosingPage():campaignPage();else if(parts[0]==='profile')html=profilePage();else if(parts[0]==='about')html=aboutPage();else html=notFound();app.innerHTML=html;document.title=`Tarot Ori — ${({'home':'Início','journal':'Diário','library':'Biblioteca','read':'Tiragens','profile':'Seu espaço','auth':'Entrar','campaign':'Jornada 2027'})[parts[0]]||'Sua jornada'}`;}
 let accountSyncQueue=Promise.resolve(),accountSyncFailureNotified=false;
 async function hydrateAccount(){if(!supabaseConfigured||!authSession)return;try{const account=await fetchAccount();if(account.profile)state.profile.name=account.profile.display_name||'';if(account.firstListening){const remoteAnswers=account.firstListening.answers&&typeof account.firstListening.answers==='object'?account.firstListening.answers:{};state.profile.answers={...remoteAnswers,...(account.firstListening.intention?{intention:account.firstListening.intention}:{} )};state.profile.listened=account.firstListening.status==='completed';state.onboarded=Boolean(state.profile.name||['skipped','completed'].includes(account.firstListening.status));}if(account.aiConsent){const scope=account.aiConsent.scope&&typeof account.aiConsent.scope==='object'?account.aiConsent.scope:{};state.aiConsent={granted:Boolean(account.aiConsent.granted_at&&!account.aiConsent.revoked_at),includeDiary:scope.include_diary!==false,includeDreams:Boolean(scope.include_dreams),includeReadings:scope.include_readings!==false};}const participant=await getCampaignParticipant(DEFAULT_CAMPAIGN_CONFIG.slug);if(!participant.error&&participant.data){campaignParticipant=participant.data;state.campaign={slug:participant.data.campaign_slug,joinedAt:participant.data.joined_at};}mergeRemoteDiary(account.diary||[]);listenAnswers={...state.profile.answers};commit();accountSyncFailureNotified=false;}catch{if(!accountSyncFailureNotified){toast('Não foi possível sincronizar sua conta agora. A cópia local continua disponível.');accountSyncFailureNotified=true;}}}
 async function hydrateCampaignConfig(){if(!supabaseConfigured)return;try{const {data,error}=await fetchCampaignConfig(DEFAULT_CAMPAIGN_CONFIG.slug);if(!error&&data)campaignConfig=normalizeCampaignConfig(data);}catch{}finally{campaignReady=true;render();}}
@@ -145,6 +145,7 @@ function download(content,name=`tarot-ori-${localDate()}.json`){const url=URL.cr
 app.addEventListener('change',async e=>{if(e.target.id!=='import-file')return;const file=e.target.files[0];if(!file)return;try{if(file.size>10_000_000)throw Error('A cópia precisa ter menos de 10 MB.');const imported=validateState(JSON.parse(await file.text()),new Set(cards.map(c=>c.id)));confirmDialog('Restaurar esta jornada?',`Esta cópia tem ${imported.entries.length} registros e ${imported.readings.length} leituras. Ela substituirá os dados atuais deste navegador.`,()=>{state=imported;storageBlocked=false;listenAnswers={...state.profile.answers};const saved=commit();render();if(saved)toast('Sua jornada foi restaurada.');},'Restaurar cópia');}catch(error){toast(error.message||'Não foi possível importar esta cópia.');}e.target.value='';});
 window.addEventListener('hashchange',()=>{if(route()==='listen'){listenAnswers={...state.profile.answers};listenStep=-2;}render();window.scrollTo(0,0);document.querySelector('#main')?.focus({preventScroll:true});});
 window.addEventListener('beforeunload',e=>{if(entryDraft?.body&&(route().includes('/edit')||route().startsWith('journal/new'))){e.preventDefault();e.returnValue='';}});
+function campaignClosingPage(){if(!supabaseConfigured||!authSession)return shell(`${heading('JORNADA 2027','Entre para continuar.','Sua tiragem de fechamento ficará vinculada à sua jornada.')}<div class="center-actions"><a class="btn primary" href="#auth">Entrar ${icon('arrow')}</a></div>`,'campaign');if(!campaignParticipant&&!state.campaign.slug)return shell(`${heading('JORNADA 2027','Antes da sua tiragem.','Entre na campanha para começar a guardar este ciclo.')}<div class="center-actions"><a class="btn primary" href="#campaign">Conhecer a Jornada ${icon('arrow')}</a></div>`,'campaign');return shell(`<section class="campaign-entry campaign-moment"><div class="campaign-orbit" aria-hidden="true"><span>✦</span><i></i><b>ORI</b></div><p class="eyebrow">FECHAMENTO DO CICLO</p><h1>O que 2026 está pedindo para você reconhecer?</h1><p class="campaign-lede">Três cartas para olhar o que trouxe você até aqui, o que está presente e qual direção pode acompanhar a passagem para 2027.</p><div class="campaign-steps"><span><b>01</b> reconhecer o percurso</span><span><b>02</b> olhar o presente</span><span><b>03</b> escolher uma direção</span></div><div class="center-actions">${btn('Começar a tiragem '+icon('arrow'),'campaign-closing')}</div><a class="text-link campaign-back" href="#campaign">Voltar à Jornada 2027 ${icon('arrow')}</a></section>`,'campaign');}
 const originalDrawPage=drawPage;drawPage=function(){const spread=draw&&allSpreads.find(item=>item.id===draw.spread);if(draw&&!draw.serverSessionId&&!draw.serverPending&&spread?.sequential&&Array.isArray(draw.cards))return sequentialDrawPage(spread);return originalDrawPage();};
 const originalRender=render;render=function(){const current=route();const parts=current.split('?')[0].split('/');if(parts[0]==='journey'){if(parts[1]&&!journeyQuestion&& !journeyBusy){journeyBusy=true;void loadJourneyQuestion(parts[1]);}if(parts[1]&&!journeyQuestion)return app.innerHTML=shell(`${heading('JORNADA DO ORI','Abrindo sua pergunta.','Um momento de escuta.') }<section class="journey-status"><span class="loading-orbit">✦</span><p>Recuperando sua Jornada.</p></section>`,'journey');app.innerHTML=journeyPage(parts[1]);document.title='Tarot Ori — Jornada';return;}return originalRender();};
 app.addEventListener('submit',async e=>{if(e.target.id!=='journey-question-form')return;e.preventDefault();e.stopImmediatePropagation();const form=e.target;const prompt=String(new FormData(form).get('prompt')||'').trim();const sourceIds=[...form.querySelectorAll('input[name="source"]:checked')].map(input=>input.value);if(sourceIds.length<1){toast('Escolha pelo menos um registro para continuar.');return;}if(sourceIds.length>4){toast('Escolha até quatro registros.');return;}journeyBusy=true;journeyError='';render();try{const {data,error}=await admitJourneyQuestion(prompt,sourceIds,crypto.randomUUID());if(error)throw error;const row=firstRow(data);if(!row?.question_id)throw Error('question_not_created');journeyQuestion={id:row.question_id,status:row.status,prompt,answer:null,created_at:new Date().toISOString()};journeyBusy=false;navigate(`journey/${row.question_id}`);void loadJourneyQuestion(row.question_id);}catch(error){journeyBusy=false;journeyError=String(error?.message||'Não foi possível iniciar esta pergunta.');toast('Não foi possível iniciar esta pergunta agora.');render();}},true);
@@ -189,9 +190,94 @@ const originalCampaignPage=campaignPage;
 campaignPage=function(){
   const html=originalCampaignPage();
   const phase=campaignPhase(campaignConfig);
-  if(campaignParticipant&&['analysis','retention'].includes(phase))return html.replace('href="#campaign/moment">Abrir Carta do Momento','href="#journey?campaign='+encodeURIComponent(campaignConfig.slug)+'">Abrir análise da Jornada');
+  if(campaignParticipant&&['analysis','retention'].includes(phase)){
+    const actions=html.replace('href="#campaign/moment">Abrir Carta do Momento','href="#campaign/closing">Tiragem de Fechamento</a><a class="btn outline" href="#journey?campaign='+encodeURIComponent(campaignConfig.slug)+'">Abrir análise da Jornada');
+    const intentionForm=`<form id="campaign-intention-form" class="campaign-join-form"><label for="campaign-intention">Que intenção você quer levar para 2027?</label><textarea id="campaign-intention" name="intention" maxlength="500" placeholder="Uma palavra, uma frase ou uma postura.">${esc(campaignParticipant.intention||'')}</textarea><button class="btn outline" type="submit" ${campaignBusy?'disabled':''}>${campaignBusy?'Guardando…':'Guardar intenção'}</button></form>`;
+    return actions.replace('<a class="text-link campaign-back"',intentionForm+'<a class="text-link campaign-back"');
+  }
   return html;
 };
+const campaignPageTextSafe=campaignPage;
+campaignPage=function(){
+  return campaignPageTextSafe()
+    .replace(/an\u00c3\u00a1lise/g,'an\u00e1lise')
+    .replace(/inten\u00c3\u00a7\u00c3\u00a3o/g,'inten\u00e7\u00e3o')
+    .replace(/voc\u00c3\u00aa/g,'voc\u00ea')
+    .replace(/Guardando\u00e2\u0080\u00a6/g,'Guardando...');
+};
+app.addEventListener('click',e=>{
+  const button=e.target.closest('[data-action="campaign-closing"]');
+  if(!button||!supabaseConfigured||!authSession)return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  draw={spread:'past-present-path',question:'O que este ciclo est\u00e1 pedindo para eu reconhecer?',cards:null,revealed:[],serverPending:true,campaignSlug:campaignConfig.slug};
+  navigate('draw');
+  startServerReading();
+},true);
+app.addEventListener('click',e=>{
+  const button=e.target.closest('[data-action="campaign-closing"]');
+  if(!button||!supabaseConfigured||!authSession)return;
+  e.preventDefault();
+  draw={spread:'past-present-path',question:'O que este ciclo está pedindo para eu reconhecer?',cards:null,revealed:[],serverPending:true,campaignSlug:campaignConfig.slug};
+  navigate('draw');
+  startServerReading();
+});
+app.addEventListener('submit',async e=>{
+  if(e.target.id!=='campaign-intention-form')return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const intention=String(new FormData(e.target).get('intention')||'').trim();
+  const title='Minha inten\u00e7\u00e3o para 2027';
+  campaignBusy=true;
+  render();
+  try{
+    const {data,error}=await joinCampaign(campaignConfig.slug,intention);
+    if(error)throw error;
+    const row=firstRow(data);
+    if(!row?.campaign_slug)throw Error('campaign_intention_failed');
+    campaignParticipant=row;
+    state.campaign={slug:row.campaign_slug,joinedAt:row.joined_at};
+    commit();
+    if(intention&&!state.entries.some(entry=>entry.campaignSlug===row.campaign_slug&&entry.title===title&&entry.body===intention)){
+      const saved=await createDiaryEntry({type:'reflexao',title,body:intention,occurredAt:new Date().toISOString(),campaignSlug:row.campaign_slug});
+      if(!saved.error){const savedRow=firstRow(saved.data);if(savedRow)state.entries=[remoteDiaryEntry(savedRow),...state.entries];commit();}
+    }
+    campaignBusy=false;
+    toast('Sua inten\u00e7\u00e3o foi guardada.');
+    render();
+  }catch{
+    campaignBusy=false;
+    toast('N\u00e3o foi poss\u00edvel guardar sua inten\u00e7\u00e3o agora.');
+    render();
+  }
+},true);
+app.addEventListener('submit',async e=>{
+  if(e.target.id!=='campaign-intention-form')return;
+  e.preventDefault();
+  const intention=String(new FormData(e.target).get('intention')||'').trim();
+  campaignBusy=true;
+  render();
+  try{
+    const {data,error}=await joinCampaign(campaignConfig.slug,intention);
+    if(error)throw error;
+    const row=firstRow(data);
+    if(!row?.campaign_slug)throw Error('campaign_intention_failed');
+    campaignParticipant=row;
+    state.campaign={slug:row.campaign_slug,joinedAt:row.joined_at};
+    commit();
+    if(intention&&!state.entries.some(entry=>entry.campaignSlug===row.campaign_slug&&entry.title==='Minha intenção para 2027'&&entry.body===intention)){
+      const saved=await createDiaryEntry({type:'reflexao',title:'Minha intenção para 2027',body:intention,occurredAt:new Date().toISOString(),campaignSlug:row.campaign_slug});
+      if(!saved.error){const savedRow=firstRow(saved.data);if(savedRow)state.entries=[remoteDiaryEntry(savedRow),...state.entries];commit();}
+    }
+    campaignBusy=false;
+    toast('Sua intenção foi guardada.');
+    render();
+  }catch{
+    campaignBusy=false;
+    toast('Não foi possível guardar sua intenção agora.');
+    render();
+  }
+});
 const originalRenderWithJourneyContext=render;
 render=function(){
   const query=new URLSearchParams(location.hash.split('?')[1]||'');
