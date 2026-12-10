@@ -1,12 +1,14 @@
 import { pathToFileURL } from 'node:url';
 import { OpenAIJourneyProvider } from './openai-journey.js';
+import { OpenAIJourneyReportProvider } from './openai-journey-report.js';
 import { processJourneyQuestion } from './journey-worker.js';
+import { processJourneyReport } from './journey-report-worker.js';
 import { SupabaseWorkerRepository } from './supabase-worker.js';
 
 const pollIntervalMs = Number(process.env.WORKER_POLL_INTERVAL_MS || 5000);
 const once = process.argv.includes('--once');
 
-export async function runWorkerOnce({ repository = new SupabaseWorkerRepository(), provider = new OpenAIJourneyProvider() } = {}) {
+export async function runWorkerOnce({ repository = new SupabaseWorkerRepository(), provider = new OpenAIJourneyProvider(), reportProvider = new OpenAIJourneyReportProvider() } = {}) {
   if (repository.claimAccountDeleteJob) {
     const deletionJob = await repository.claimAccountDeleteJob();
     if (deletionJob) {
@@ -26,6 +28,40 @@ export async function runWorkerOnce({ repository = new SupabaseWorkerRepository(
           errorCode: error.code || 'account_delete_failed'
         });
         return { status: 'account_delete_failed', userId: deletionJob.user_id, errorCode: error.code || 'account_delete_failed' };
+      }
+    }
+  }
+
+  if (repository.claimJourneyReportJob) {
+    const reportJob = await repository.claimJourneyReportJob();
+    if (reportJob) {
+      try {
+        const context = await repository.loadReportContext(reportJob.report_id);
+        const result = await processJourneyReport({
+          ...context,
+          provider: reportProvider,
+          save: (payload) => repository.finishJourneyReportJob({
+            jobId: reportJob.job_id,
+            executionToken: reportJob.execution_token,
+            status: payload.status,
+            output: payload.output,
+            errorCode: payload.errorCode,
+            modelVersion: payload.modelVersion,
+            promptVersion: payload.promptVersion,
+            inputVersions: payload.inputVersions,
+            tokenUsage: payload.tokenUsage,
+            latencyMs: payload.latencyMs
+          })
+        });
+        return { status: result.status, reportId: reportJob.report_id };
+      } catch (error) {
+        await repository.finishJourneyReportJob({
+          jobId: reportJob.job_id,
+          executionToken: reportJob.execution_token,
+          status: 'failed',
+          errorCode: error.code || 'report_worker_failed'
+        });
+        return { status: 'failed', reportId: reportJob.report_id, errorCode: error.code || 'report_worker_failed' };
       }
     }
   }

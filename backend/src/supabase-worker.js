@@ -56,6 +56,11 @@ export class SupabaseWorkerRepository {
     return Array.isArray(rows) ? rows[0] || null : rows;
   }
 
+  async claimJourneyReportJob(workerId = randomUUID()) {
+    const rows = await this.rpc('claim_journey_report_job', { p_worker_id: workerId });
+    return Array.isArray(rows) ? rows[0] || null : rows;
+  }
+
   async claimAccountDeleteJob(workerId = randomUUID()) {
     const rows = await this.rpc('claim_account_delete_job', { p_worker_id: workerId });
     return Array.isArray(rows) ? rows[0] || null : rows;
@@ -147,6 +152,58 @@ export class SupabaseWorkerRepository {
       p_status: status,
       p_answer: answer,
       p_error_code: errorCode
+    });
+  }
+
+  async loadReportContext(reportId) {
+    const reports = await this.request(`journey_reports?select=id,user_id,status,report_type,window_start,window_end,scope_version,source_revision,campaign_slug&id=eq.${reportId}`);
+    const report = reports?.[0];
+    if (!report) throw new Error('Journey report not found.');
+    const refs = await this.request(`journey_report_sources?select=source_type,source_id,source_version&report_id=eq.${reportId}`);
+    const diaryRefs = refs.filter((ref) => ref.source_type !== 'reading');
+    const readingRefs = refs.filter((ref) => ref.source_type === 'reading');
+    const sources = [];
+    if (diaryRefs.length) {
+      const ids = diaryRefs.map((ref) => ref.source_id);
+      const rows = await this.request(`diary_entries?select=id,type,title,body,occurred_at,version&id=in.${asIn(ids)}`);
+      for (const row of rows || []) {
+        const ref = diaryRefs.find((item) => item.source_id === row.id);
+        sources.push({ sourceId: row.id, sourceType: row.type, sourceVersion: ref?.source_version || row.version, occurredAt: row.occurred_at, title: row.title, body: row.body });
+      }
+    }
+    if (readingRefs.length) {
+      const ids = readingRefs.map((ref) => ref.source_id);
+      const readings = await this.request(`reading_sessions?select=id,catalog_version_id,spread_id,intention,version,completed_at,created_at&id=in.${asIn(ids)}`);
+      const positions = await this.request(`reading_positions?select=reading_id,position_number,card_id,orientation,reflection&reading_id=in.${asIn(ids)}`);
+      const catalogIds = [...new Set((readings || []).map((reading) => reading.catalog_version_id))];
+      const cardIds = [...new Set((positions || []).map((position) => position.card_id))];
+      const cards = catalogIds.length && cardIds.length
+        ? await this.request(`cards?select=catalog_version_id,card_id,official_name,editorial_title,keywords,force_text,reversed_text,cultural_attributes&catalog_version_id=in.${asIn(catalogIds)}&card_id=in.${asIn(cardIds)}`)
+        : [];
+      for (const reading of readings || []) {
+        const readingPositions = (positions || []).filter((position) => position.reading_id === reading.id).sort((a, b) => a.position_number - b.position_number).map((position) => {
+          const card = (cards || []).find((item) => item.catalog_version_id === reading.catalog_version_id && item.card_id === position.card_id);
+          return { position: position.position_number, cardId: position.card_id, orientation: position.orientation, reflection: position.reflection || null, name: card?.official_name || position.card_id, editorialTitle: card?.editorial_title || null, keywords: card?.keywords || [], text: position.orientation === 'reversed' ? card?.reversed_text : card?.force_text };
+        });
+        const ref = readingRefs.find((item) => item.source_id === reading.id);
+        sources.push({ sourceId: reading.id, sourceType: 'reading', sourceVersion: ref?.source_version || reading.version, occurredAt: reading.completed_at || reading.created_at, title: reading.spread_id, body: reading.intention || '', reading: { spreadId: reading.spread_id, cards: readingPositions } });
+      }
+    }
+    return { report: { id: report.id, status: report.status, reportType: report.report_type, windowStart: report.window_start, windowEnd: report.window_end, campaignSlug: report.campaign_slug }, sources };
+  }
+
+  async finishJourneyReportJob({ jobId, executionToken, status, output = null, errorCode = null, modelVersion = null, promptVersion = null, inputVersions = null, tokenUsage = null, latencyMs = null }) {
+    return this.rpc('finish_journey_report_job', {
+      p_job_id: jobId,
+      p_execution_token: executionToken,
+      p_status: status,
+      p_output: output,
+      p_error_code: errorCode,
+      p_model_version: modelVersion,
+      p_prompt_version: promptVersion,
+      p_input_versions: inputVersions,
+      p_token_usage: tokenUsage,
+      p_latency_ms: latencyMs
     });
   }
 

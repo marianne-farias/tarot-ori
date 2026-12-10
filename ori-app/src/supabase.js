@@ -201,6 +201,23 @@ export async function getJourneyQuestion(questionId) {
   return { data: questionResult.data ? { ...questionResult.data, savedEntryId: savedResult.data?.id || null } : null, error: null };
 }
 
+export async function requestJourneyReport(reportType = 'deep', campaignSlug = null) {
+  const supabase = await getClient();
+  return supabase.rpc('request_journey_report', { p_report_type: reportType, p_campaign_slug: campaignSlug || null });
+}
+
+export async function getJourneyReport(reportId) {
+  const supabase = await getClient();
+  return supabase.from('journey_reports').select('id,status,report_type,window_start,window_end,campaign_slug,output,model_version,prompt_version,input_versions,token_usage,latency_ms,created_at,updated_at').eq('id', reportId).maybeSingle();
+}
+
+export async function getLatestJourneyReport(campaignSlug = null) {
+  const supabase = await getClient();
+  let query = supabase.from('journey_reports').select('id,status,report_type,window_start,window_end,campaign_slug,output,model_version,prompt_version,input_versions,token_usage,latency_ms,created_at,updated_at').order('created_at', { ascending: false }).limit(1);
+  query = campaignSlug ? query.eq('campaign_slug', campaignSlug) : query.is('campaign_slug', null);
+  return query.maybeSingle();
+}
+
 export async function createReadingSession(spreadId, intention = '') {
   const supabase = await getClient();
   return supabase.rpc('create_reading_session', {

@@ -2,7 +2,7 @@ export const JOURNEY_PROMPT_VERSION = 'journey-daily-v1';
 export const JOURNEY_SCOPE_VERSION = 'journey-scope-v1';
 export const JOURNEY_MIN_SOURCES = 1;
 
-const authorialTypes = new Set(['reflection', 'intuition', 'reading_note']);
+const authorialTypes = new Set(['reflection', 'intuition', 'reading_note', 'journey_answer']);
 
 export const journeyResponseSchema = {
   type: 'object',
