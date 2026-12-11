@@ -306,6 +306,14 @@ app.addEventListener('submit',async e=>{
     render();
   }
 });
+function billingResultPage(status){
+  const copy={
+    success:['PAGAMENTO RECEBIDO','Seu Ori+ está sendo confirmado.','Recebemos o retorno do pagamento. A liberação do acesso acontece assim que o Asaas confirmar a transação pelo webhook.','Voltar ao meu espaço'],
+    canceled:['PAGAMENTO CANCELADO','Tudo bem. Seu caminho continua aberto.','O pagamento não foi concluído. Você pode voltar ao seu espaço e tentar novamente quando quiser.','Voltar ao meu espaço'],
+    expired:['CHECKOUT EXPIRADO','O tempo desta página terminou.','Este checkout expirou. Você pode iniciar uma nova tentativa quando estiver pronta(o).','Tentar novamente']
+  }[status]||['ORI+','Continue sua jornada com o Ori.','Escolha um plano para seguir.','Voltar ao meu espaço'];
+  return shell('<section class="billing-result"><p class="eyebrow">'+copy[0]+'</p><div class="billing-result-symbol">✦</div><h1>'+copy[1]+'</h1><p>'+copy[2]+'</p><div class="center-actions"><a class="btn primary" href="#profile">'+copy[3]+' '+icon('arrow')+'</a></div></section>','profile');
+}
 const originalRenderWithJourneyContext=render;
 let billingBusy=false;
 function oriPlusPanel(){
@@ -318,6 +326,8 @@ app.addEventListener('click',e=>{const b=e.target.closest('[data-action="billing
 render=function(){
   const query=new URLSearchParams(location.hash.split('?')[1]||'');
   journeyCampaignSlug=query.get('campaign')||null;
+  const currentRoute=location.hash.slice(1).split('?')[0].split('/');
+  if(currentRoute[0]==='billing'){app.innerHTML=billingResultPage(currentRoute[1]);return;}
   if(location.hash.slice(1).split('?')[0]==='campaign/report'&&!campaignReportLoaded&&!campaignReportBusy)void loadCampaignReport();
   return originalRenderWithJourneyContext();
 };
