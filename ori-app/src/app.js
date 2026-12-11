@@ -2,7 +2,7 @@ import {cards,byId,suits,questions,spreads as legacySpreads,mvpCards,mvpSpreads}
 import {DEFAULT_CAMPAIGN_CONFIG,normalizeCampaignConfig,campaignPhase} from '../shared/campaign.js';
 import {STORAGE_KEY,freshState,localDate,drawCards,drawOrientations,escapeHTML as esc,loadState,saveState,validateState} from '../shared/core.js';
 import {icon} from './icons.js';
-import {admitJourneyQuestion,createDiaryEntry,createReadingSession,deleteDiaryEntry,exportAccountData,fetchAccount,fetchCampaignConfig,fetchSavedReadings,getCampaignParticipant,getCurrentSession,getJourneyQuestion,getJourneyReport,getLatestJourneyReport,getReadingSession,joinCampaign,readableAuthError,readableReadingError,requestAccountDeletion,requestJourneyReport,saveFirstListening,saveJourneyConsent,saveProfile,sendAccessCode,signOut,subscribeToAuthChanges,supabaseConfigured,tagReadingCampaign,updateDiaryEntry,verifyAccessCode,revealReadingPosition,setReadingSaved} from './supabase.js';
+import {admitJourneyQuestion,createDiaryEntry,createOriPlusCheckout,createReadingSession,deleteDiaryEntry,exportAccountData,fetchAccount,fetchCampaignConfig,fetchSavedReadings,getCampaignParticipant,getCurrentSession,getJourneyQuestion,getJourneyReport,getLatestJourneyReport,getReadingSession,joinCampaign,readableAuthError,readableReadingError,requestAccountDeletion,requestJourneyReport,saveFirstListening,saveJourneyConsent,saveProfile,sendAccessCode,signOut,subscribeToAuthChanges,supabaseConfigured,tagReadingCampaign,updateDiaryEntry,verifyAccessCode,revealReadingPosition,setReadingSaved,billingApiUrl} from './supabase.js';
 const app=document.querySelector('#app');
 const spreads=mvpSpreads;
 const allSpreads=[...mvpSpreads,...legacySpreads];
@@ -307,6 +307,14 @@ app.addEventListener('submit',async e=>{
   }
 });
 const originalRenderWithJourneyContext=render;
+let billingBusy=false;
+function oriPlusPanel(){
+  if(!billingApiUrl)return '<section class="settings-panel oriplus-panel"><p class="eyebrow">ORI+</p><h2>Seu caminho continua com você</h2><p>Em breve, você poderá continuar sua Jornada com recursos ampliados do Ori+.</p></section>';
+  return '<section class="settings-panel oriplus-panel"><p class="eyebrow">ORI+</p><h2>Continue olhando com mais cuidado.</h2><p>O Ori+ reúne a Jornada do Ori, análises dos seus registros e novos espaços de acompanhamento.</p><div class="billing-plans"><article class="billing-plan"><span class="eyebrow">MENSAL</span><strong>R$ 24,90</strong><small>por mês · recorrente</small>'+btn(billingBusy?'Aguarde…':'Assinar mensal','billing-checkout','primary','data-plan="ori_plus_monthly" '+(billingBusy?'disabled':''))+'</article><article class="billing-plan featured"><span class="eyebrow">ANUAL</span><strong>R$ 199,90</strong><small>por ano · recorrente</small>'+btn(billingBusy?'Aguarde…':'Assinar anual','billing-checkout','primary','data-plan="ori_plus_annual" '+(billingBusy?'disabled':''))+'</article></div><p class="local-note">O pagamento é processado com segurança pelo Asaas. A liberação acontece após a confirmação do pagamento.</p></section>';
+}
+const profilePageWithoutBilling=profilePage;
+profilePage=function(){return profilePageWithoutBilling().replace('<div class="center-actions">',oriPlusPanel()+'<div class="center-actions">');};
+app.addEventListener('click',e=>{const b=e.target.closest('[data-action="billing-checkout"]');if(!b)return;e.preventDefault();e.stopImmediatePropagation();if(billingBusy)return;billingBusy=true;render();void createOriPlusCheckout(b.dataset.plan).then(result=>{if(!result?.checkoutUrl)throw Error('checkout_url_missing');window.location.assign(result.checkoutUrl);}).catch(error=>{billingBusy=false;toast(error.code==='billing_not_configured'?'O Ori+ ainda está sendo preparado.':'Não foi possível abrir o pagamento agora. Tente novamente em instantes.');render();});},true);
 render=function(){
   const query=new URLSearchParams(location.hash.split('?')[1]||'');
   journeyCampaignSlug=query.get('campaign')||null;
