@@ -171,6 +171,43 @@ export class AsaasBillingService {
     return { orderId, planCode: plan.code, checkoutUrl };
   }
 
+  async cancelSubscription({ accessToken }) {
+    const user = await this.authenticate(accessToken);
+    const userId = safeId(user.id);
+    const subscriptions = await this.supabaseRequest(
+      `subscriptions?select=provider_subscription_id,status,current_period_end&user_id=eq.${userId}&provider=eq.asaas&order=updated_at.desc&limit=1`
+    );
+    const subscription = subscriptions?.[0];
+    if (!subscription?.provider_subscription_id?.startsWith('sub_')) {
+      const error = new Error('No active Asaas subscription found.');
+      error.code = 'billing_subscription_not_found';
+      throw error;
+    }
+
+    const response = await this.fetchImpl(
+      `${this.asaasApiUrl}/subscriptions/${encodeURIComponent(subscription.provider_subscription_id)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          access_token: required(this.asaasApiKey, 'ASAAS_API_KEY'),
+          accept: 'application/json',
+          'user-agent': 'Tarot-Ori/1.0'
+        }
+      }
+    );
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      const error = new Error(payload?.errors?.[0]?.description || 'Asaas subscription could not be canceled.');
+      error.code = 'asaas_subscription_cancel_failed';
+      throw error;
+    }
+
+    return {
+      status: 'cancel_requested',
+      providerSubscriptionId: subscription.provider_subscription_id
+    };
+  }
+
   async processWebhook(body) {
     const eventId = String(body?.id || '').trim();
     const eventType = String(body?.event || '').trim();

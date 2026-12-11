@@ -69,6 +69,12 @@ http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'POST' && url.pathname === '/v1/billing/cancel') {
+      const result = await billing.cancelSubscription({ accessToken: bearer(req) });
+      writeJson(res, 202, result, origin);
+      return;
+    }
+
     if (req.method === 'POST' && url.pathname === '/webhooks/asaas') {
       if (!verifyAsaasWebhookToken(req.headers['asaas-access-token'])) {
         writeJson(res, 401, { error: 'unauthorized' }, origin);

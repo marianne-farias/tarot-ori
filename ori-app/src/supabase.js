@@ -88,6 +88,23 @@ export async function createOriPlusCheckout(planCode) {
   return payload;
 }
 
+export async function cancelOriPlusSubscription() {
+  if (!billingApiUrl) throw new Error('billing_not_configured');
+  const { data, error } = await getCurrentSession();
+  if (error || !data?.session?.access_token) throw error || new Error('unauthenticated');
+  const response = await fetch(`${billingApiUrl}/v1/billing/cancel`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${data.session.access_token}` }
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new Error(payload?.error || 'billing_cancel_failed');
+    error.code = payload?.error || 'billing_cancel_failed';
+    throw error;
+  }
+  return payload;
+}
+
 export async function signOut() {
   const supabase = await getClient();
   return supabase.auth.signOut();
@@ -129,6 +146,18 @@ export async function fetchAccount() {
   if (diaryResult.error) throw diaryResult.error;
   if (consentResult.error) throw consentResult.error;
   return { user, profile: profileResult.data, firstListening: listeningResult.data, diary: diaryResult.data || [], aiConsent: consentResult.data };
+}
+
+export async function fetchBillingStatus() {
+  const supabase = await getClient();
+  const user = await getCurrentUser(supabase);
+  const [entitlementResult, subscriptionResult] = await Promise.all([
+    supabase.from('entitlements').select('feature,status,paid_through_at,source,updated_at').eq('user_id', user.id).eq('feature', 'journey_ai').maybeSingle(),
+    supabase.from('subscriptions').select('provider,provider_subscription_id,status,current_period_end,updated_at').eq('user_id', user.id).eq('provider', 'asaas').order('updated_at', { ascending: false }).limit(1).maybeSingle()
+  ]);
+  if (entitlementResult.error) throw entitlementResult.error;
+  if (subscriptionResult.error) throw subscriptionResult.error;
+  return { entitlement: entitlementResult.data, subscription: subscriptionResult.data };
 }
 
 export async function createDiaryEntry({ type, title, body, occurredAt, sourceReadingId = null, sourceQuestionId = null, campaignSlug = null }) {
