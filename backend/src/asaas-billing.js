@@ -154,7 +154,10 @@ export class AsaasBillingService {
       throw error;
     }
 
-    const checkoutUrl = `https://asaas.com/checkoutSession/show?id=${encodeURIComponent(checkout.id)}`;
+    const checkoutHost = this.asaasApiUrl.includes('api-sandbox')
+      ? 'https://sandbox.asaas.com'
+      : 'https://asaas.com';
+    const checkoutUrl = checkout.link || checkoutHost + '/checkoutSession/show?id=' + encodeURIComponent(checkout.id);
     await this.supabaseRequest(`billing_orders?id=eq.${orderId}`, {
       method: 'PATCH',
       headers: { Prefer: 'return=minimal' },
