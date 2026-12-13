@@ -31,10 +31,10 @@ export const journeyReportResponseSchema = {
   }
 };
 
-export function buildJourneyReportPrompt({ reportType = 'deep', windowStart, windowEnd, sources, deckVersion = 'mvp-editorial-2026-11-26' }) {
+export function buildJourneyReportPrompt({ reportType = 'deep', windowStart, windowEnd, sources, consent = { granted: true, includeDiary: true, includeDreams: true, includeReadings: true, includeFirstListening: true }, deckVersion = 'mvp-editorial-2026-11-26' }) {
   const selected = selectJourneySources({
     sources,
-    consent: { granted: true, includeDiary: true, includeDreams: true, includeReadings: true }
+    consent
   });
   const evidence = buildJourneyEvidence(selected);
   if (evidence.sourceCount < JOURNEY_REPORT_MIN_SOURCES || evidence.distinctDays < JOURNEY_REPORT_MIN_DAYS) {

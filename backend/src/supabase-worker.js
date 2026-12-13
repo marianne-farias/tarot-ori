@@ -72,8 +72,9 @@ export class SupabaseWorkerRepository {
     if (!question) throw new Error('Journey question not found.');
 
     const refs = await this.request(`journey_question_sources?select=source_type,source_id,source_version&question_id=eq.${questionId}`);
-    const diaryRefs = refs.filter((ref) => ref.source_type !== 'reading');
+    const diaryRefs = refs.filter((ref) => ref.source_type !== 'reading' && ref.source_type !== 'first_listening');
     const readingRefs = refs.filter((ref) => ref.source_type === 'reading');
+    const firstListeningRefs = refs.filter((ref) => ref.source_type === 'first_listening');
     const sources = [];
 
     if (diaryRefs.length) {
@@ -131,6 +132,22 @@ export class SupabaseWorkerRepository {
       }
     }
 
+    if (firstListeningRefs.length) {
+      const firstListeningRows = await this.request(`first_listening?select=user_id,status,questionnaire_version,answers,intention,completed_at,updated_at&user_id=eq.${question.user_id}&status=eq.completed&limit=1`);
+      const firstListening = firstListeningRows?.[0];
+      if (firstListening) {
+        const ref = firstListeningRefs[0];
+        sources.push({
+          sourceId: firstListening.user_id,
+          sourceType: 'first_listening',
+          sourceVersion: ref?.source_version || firstListening.questionnaire_version,
+          occurredAt: firstListening.completed_at || firstListening.updated_at,
+          title: 'Primeira Escuta',
+          body: JSON.stringify({ answers: firstListening.answers || {}, intention: firstListening.intention || null })
+        });
+      }
+    }
+
     const consents = await this.request(`consents?select=scope,granted_at,revoked_at&user_id=eq.${question.user_id}&purpose=eq.journey_ai&policy_version=eq.journey-ai-v1&limit=1`);
     const consent = consents?.[0];
     return {
@@ -140,7 +157,8 @@ export class SupabaseWorkerRepository {
         granted: Boolean(consent?.granted_at && !consent?.revoked_at),
         includeDiary: consent?.scope?.include_diary !== false,
         includeDreams: consent?.scope?.include_dreams === true,
-        includeReadings: consent?.scope?.include_readings !== false
+        includeReadings: consent?.scope?.include_readings !== false,
+        includeFirstListening: Boolean(consent?.granted_at && !consent?.revoked_at)
       }
     };
   }
@@ -160,8 +178,9 @@ export class SupabaseWorkerRepository {
     const report = reports?.[0];
     if (!report) throw new Error('Journey report not found.');
     const refs = await this.request(`journey_report_sources?select=source_type,source_id,source_version&report_id=eq.${reportId}`);
-    const diaryRefs = refs.filter((ref) => ref.source_type !== 'reading');
+    const diaryRefs = refs.filter((ref) => ref.source_type !== 'reading' && ref.source_type !== 'first_listening');
     const readingRefs = refs.filter((ref) => ref.source_type === 'reading');
+    const firstListeningRefs = refs.filter((ref) => ref.source_type === 'first_listening');
     const sources = [];
     if (diaryRefs.length) {
       const ids = diaryRefs.map((ref) => ref.source_id);
@@ -189,7 +208,34 @@ export class SupabaseWorkerRepository {
         sources.push({ sourceId: reading.id, sourceType: 'reading', sourceVersion: ref?.source_version || reading.version, occurredAt: reading.completed_at || reading.created_at, title: reading.spread_id, body: reading.intention || '', reading: { spreadId: reading.spread_id, cards: readingPositions } });
       }
     }
-    return { report: { id: report.id, status: report.status, reportType: report.report_type, windowStart: report.window_start, windowEnd: report.window_end, campaignSlug: report.campaign_slug }, sources };
+    if (firstListeningRefs.length) {
+      const firstListeningRows = await this.request(`first_listening?select=user_id,status,questionnaire_version,answers,intention,completed_at,updated_at&user_id=eq.${report.user_id}&status=eq.completed&limit=1`);
+      const firstListening = firstListeningRows?.[0];
+      if (firstListening) {
+        const ref = firstListeningRefs[0];
+        sources.push({
+          sourceId: firstListening.user_id,
+          sourceType: 'first_listening',
+          sourceVersion: ref?.source_version || firstListening.questionnaire_version,
+          occurredAt: firstListening.completed_at || firstListening.updated_at,
+          title: 'Primeira Escuta',
+          body: JSON.stringify({ answers: firstListening.answers || {}, intention: firstListening.intention || null })
+        });
+      }
+    }
+    const consents = await this.request(`consents?select=scope,granted_at,revoked_at&user_id=eq.${report.user_id}&purpose=eq.journey_ai&policy_version=eq.journey-ai-v1&limit=1`);
+    const consent = consents?.[0];
+    return {
+      report: { id: report.id, status: report.status, reportType: report.report_type, windowStart: report.window_start, windowEnd: report.window_end, campaignSlug: report.campaign_slug },
+      sources,
+      consent: {
+        granted: Boolean(consent?.granted_at && !consent?.revoked_at),
+        includeDiary: consent?.scope?.include_diary !== false,
+        includeDreams: consent?.scope?.include_dreams === true,
+        includeReadings: consent?.scope?.include_readings !== false,
+        includeFirstListening: Boolean(consent?.granted_at && !consent?.revoked_at)
+      }
+    };
   }
 
   async finishJourneyReportJob({ jobId, executionToken, status, output = null, errorCode = null, modelVersion = null, promptVersion = null, inputVersions = null, tokenUsage = null, latencyMs = null }) {

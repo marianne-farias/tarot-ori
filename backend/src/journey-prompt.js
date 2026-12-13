@@ -86,6 +86,7 @@ export function selectJourneySources({ sources = [], consent, requestedIds = nul
     .filter((source) => !requested || requested.has(source.sourceId))
     .filter((source) => {
       if (source.sourceType === 'dream') return consent.includeDreams === true;
+      if (source.sourceType === 'first_listening') return consent.includeFirstListening !== false;
       if (source.sourceType === 'reading') return consent.includeReadings !== false;
       return consent.includeDiary !== false && authorialTypes.has(source.sourceType);
     });
