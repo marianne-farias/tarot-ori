@@ -392,6 +392,29 @@ app.addEventListener('click',e=>{
 },true);
 app.addEventListener('submit',e=>{if(e.target.id!=='draw-form'||!supabaseConfigured||!authSession)return;e.preventDefault();e.stopImmediatePropagation();const data=new FormData(e.target);draw.question=String(data.get('question')||'').trim();startServerReading();},true);
 app.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action;if(action==='reveal'&&draw?.serverSessionId){e.preventDefault();e.stopImmediatePropagation();revealServerPosition(Number(b.dataset.index));}else if((action==='daily'||action==='campaign-moment')&&supabaseConfigured&&authSession){e.preventDefault();e.stopImmediatePropagation();draw={spread:'daily',question:'',cards:null,revealed:[],serverPending:true,campaignSlug:action==='campaign-moment'?campaignConfig.slug:null};navigate('draw');startServerReading();}},true);
+async function saveDiaryForm(form){
+  const data=new FormData(form);
+  const query=new URLSearchParams(location.search.slice(1));
+  const draft=entryDraft||{id:form.dataset.id,title:'',body:'',type:'reflexao',reading:query.get('reading')||undefined,campaignSlug:query.get('campaign')||undefined};
+  const title=String(data.get('title')||'').trim();
+  const body=String(data.get('body')||'').trim();
+  if(!title||!body){toast('Escreva um tÃ­tulo e algumas palavras para guardar.');return;}
+  const id=form.dataset.id==='new'?uid():form.dataset.id;
+  const previous=state.entries.find(item=>item.id===id);
+  const entry={...draft,id,title,body,type:String(data.get('type')||'reflexao'),date:previous?.date||new Date().toISOString(),updatedAt:new Date().toISOString(),remoteId:previous?.remoteId,remoteVersion:previous?.remoteVersion,campaignSlug:draft.campaignSlug||null};
+  if(previous)state.entries=state.entries.map(item=>item.id===id?entry:item);else state.entries.unshift(entry);
+  commit();
+  entryDraft=null;
+  savePending();
+  await syncDiaryEntry(entry);
+  navigate('journal/'+id);
+}
+app.addEventListener('submit',async e=>{
+  if(e.target.id!=='entry-form'||!supabaseConfigured||!authSession)return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  await saveDiaryForm(e.target);
+},true);
 const hydrateAccountOriginal=hydrateAccount;
 hydrateAccount=async function(){await hydrateAccountOriginal();try{billingState=await fetchBillingStatus();billingCancelRequested=false;}catch{}};
 if(supabaseConfigured){void hydrateCampaignConfig();getCurrentSession().then(async({data})=>{authSession=data.session;authReady=true;if(authSession){await hydrateAccount();await hydrateServerReading();}if(authSession&&!hasExplicitAppRoute())navigate(state.onboarded?'home':'listen');else render();subscribeToAuthChanges((_event,session)=>{authSession=session;authReady=true;if(session&&currentPathRoute().split('?')[0]==='auth'){void hydrateAccount().then(()=>{listenStep=-2;navigate(state.onboarded?'home':'listen');});return;}if(!session&&isProtectedRoute(currentPathRoute()))navigate('auth');else render();}).catch(()=>{});}).catch(()=>{authReady=true;authSession=null;render();});}
