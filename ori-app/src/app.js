@@ -381,7 +381,43 @@ render=function(){
   if(currentPathRoute().split('?')[0]==='campaign/report'&&!campaignReportLoaded&&!campaignReportBusy)void loadCampaignReport();
   return originalRenderWithJourneyContext();
 };
+const legacyAuthPage=authPage;
+authPage=function(){
+  const sentStage=authStage==='sent';
+  const codeStage=authStage==='code';
+  const waitingStage=sentStage||codeStage;
+  const authCooldown=authCooldownUntil>Date.now();
+  const title=sentStage?'Confira seu e-mail.':codeStage?'Confirme seu e-mail.':'Sua jornada continua aqui.';
+  const description=sentStage?`Enviamos um link de confirmaÃ§Ã£o para <strong>${esc(authEmail)}</strong>. No primeiro acesso, clique nele; nÃ£o Ã© necessÃ¡rio inserir cÃ³digo. Se este e-mail tambÃ©m trouxer um cÃ³digo, vocÃª pode usÃ¡-lo abaixo.`:codeStage?`Enviamos um cÃ³digo de acesso para <strong>${esc(authEmail)}</strong>.`:'Digite seu e-mail. Enviaremos um link de confirmaÃ§Ã£o ou cÃ³digo de acesso, sem senha.';
+  const tokenField=waitingStage?`<label for="auth-token">${sentStage?'CÃ³digo de acesso (se recebido)':'CÃ³digo do e-mail'} <small>(opcional)</small></label><input id="auth-token" name="token" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" minlength="8" maxlength="8" placeholder="00000000"><p class="auth-help">${sentStage?'Depois de clicar no link, esta pÃ¡gina deve continuar automaticamente.':'Se o e-mail trouxer um link de confirmaÃ§Ã£o, clique nele para concluir o acesso.'}</p>`:'';
+  const buttonLabel=sentStage?'JÃ¡ confirmei meu e-mail':codeStage?'Confirmar com cÃ³digo':'Enviar acesso '+icon('arrow');
+  return `<div class="entrance"><aside class="entrance-aside"><div class="brand">${brand()}</div><div class="entrance-quote"><span class="eyebrow">UM ESPAÃ‡O SEU</span><h2>Volte para<br>o seu Ori.</h2><p>Entre com seguranÃ§a<br>e continue sua jornada.</p></div><span class="small-ornament">âœ¦ &nbsp; SUAS PALAVRAS, NO SEU TEMPO &nbsp; âœ¦</span></aside><main class="onboarding auth-onboarding" style="--intro-image:url('/assets/mist.webp')"><div class="intro-brand">TAROT ORI</div><div class="auth-symbol">âœ¦</div><div class="onboard-copy"><p class="eyebrow">${waitingStage?'CONFIRME SEU E-MAIL':'ENTRAR OU CRIAR CONTA'}</p><h1>${title}</h1><p>${sentStage||codeStage?description:'Digite seu e-mail. Enviaremos um link de confirmaÃ§Ã£o ou cÃ³digo de acesso, sem senha.'}</p></div><form id="auth-form" class="auth-form"><label for="auth-email">Seu e-mail</label><input id="auth-email" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="voce@exemplo.com" value="${esc(authEmail)}" ${waitingStage?'readonly':''}>${tokenField}${authError?`<p class="auth-error" role="alert">${esc(authError)}</p>`:''}<button class="btn primary wide" type="submit" ${authBusy||authCooldown?'disabled':''}>${authBusy?'Aguarde...':authCooldown?'Aguarde alguns segundos...':buttonLabel}</button></form><div class="auth-links">${waitingStage?btn('Usar outro e-mail','auth-edit-email','text'):''}${waitingStage?btn('Enviar novamente','auth-resend','text'):''}${btn('Voltar','auth-back','text')}</div><p class="local-note">${supabaseConfigured?'Seu acesso Ã© protegido pelo Supabase.':'Configure as credenciais do Supabase em public/config.js para ativar o acesso.'}</p></main></div>`;
+};
+const requestAuthCodeOriginal=requestAuthCode;
+requestAuthCode=async function(email){await requestAuthCodeOriginal(email);if(authStage==='code'){authStage='sent';render();}};
+async function continueAfterEmailConfirmation(){
+  authBusy=true;authError='';render();
+  try{
+    const {data,error}=await getCurrentSession();
+    if(error)throw error;
+    if(!data?.session){authBusy=false;authError='Ainda nÃ£o encontramos a confirmaÃ§Ã£o. Clique no link recebido e tente novamente.';render();return;}
+    authSession=data.session;
+    await hydrateAccount();
+    authBusy=false;authStage='email';listenStep=-2;navigate(state.onboarded?'home':'listen');
+  }catch{
+    authBusy=false;authError='Ainda nÃ£o foi possÃ­vel confirmar seu e-mail. Abra o link recebido e tente novamente.';render();
+  }
+}
 render();
+app.addEventListener('submit',e=>{
+  const form=e.target;
+  if(form.id!=='auth-form'||authStage!=='sent')return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const token=String(new FormData(form).get('token')||'').replace(/\s/g,'');
+  if(token){if(!/^\d{8}$/.test(token)){authError='Digite os 8 dÃ­gitos do cÃ³digo recebido por e-mail.';render();return;}confirmAuthCode(token);return;}
+  continueAfterEmailConfirmation();
+},true);
 app.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action;if(action==='auth-open'){authStage='email';authEmail='';authError='';navigate('auth');}else if(action==='auth-back'){authStage='email';authEmail='';authError='';navigate('welcome');}else if(action==='auth-edit-email'){authStage='email';authError='';render();}else if(action==='auth-resend'){requestAuthCode(authEmail);}else if(action==='logout'){logoutAccount();}else if(action==='delete-account'){confirmDialog('Excluir sua conta agora?','Sua conta, tiragens salvas, Diário, Primeira Escuta e dados da Jornada serão removidos. Essa ação não pode ser desfeita.',()=>{void deleteAccount();},'Excluir definitivamente');}});
 app.addEventListener('submit',e=>{const f=e.target;if(f.id!=='auth-form')return;e.preventDefault();const data=new FormData(f);const email=String(data.get('email')||'').trim();if(authStage==='email'){if(!email){authError='Digite um e-mail válido.';render();return;}requestAuthCode(email);}else{const token=String(data.get('token')||'').replace(/\s/g,'');if(!token){authError='Digite o código recebido ou clique no link de confirmação enviado por e-mail.';render();return;}if(!/^\d{8}$/.test(token)){authError='Digite os 8 dígitos do código recebido por e-mail.';render();return;}confirmAuthCode(token);}});
 app.addEventListener('submit',e=>{const f=e.target;if(!['profile-form','name-form'].includes(f.id))return;const data=new FormData(f);syncProfileName(String(data.get('name')||'').trim());});

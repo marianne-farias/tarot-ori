@@ -36,6 +36,8 @@ TRINCA_PREVIEW_PASSWORD=uma-senha-forte-para-a-equipe
 TRINCA_PREVIEW_SECRET=um-segredo-aleatorio-diferente-da-senha
 SUPABASE_URL=https://SEU-PROJETO.supabase.co
 SUPABASE_SECRET_KEY=sb_secret_chave-secreta-do-Supabase
+RESEND_API_KEY=re_xxxxxxxxxxxxxxxxx
+RESEND_FROM_EMAIL=Tarot Ori <oi@seu-dominio-verificado.com>
 ```
 
 `SUPABASE_SECRET_KEY` é usada apenas pelo servidor para gravar leads. Nunca deve ser colocada em `public/config.js`, no navegador, no GitHub ou no serviço público de assets. O código ainda aceita `SUPABASE_SERVICE_ROLE_KEY` por compatibilidade com a nomenclatura antiga.
@@ -57,6 +59,12 @@ select id, name, email, phone, source, consent_at, created_at
 from public.waitlist_leads
 order by created_at desc;
 ```
+
+## E-mail de confirmaÃ§Ã£o
+
+Depois de salvar o lead, o serviÃ§o envia pelo Resend o e-mail `Seu cadastro no Tarot Ori estÃ¡ confirmado`, personalizado com o nome informado. O envio usa `RESEND_API_KEY` e `RESEND_FROM_EMAIL` somente no servidor. O domÃ­nio usado em `RESEND_FROM_EMAIL` precisa estar verificado no Resend.
+
+Se o Resend estiver indisponÃ­vel, o cadastro continua salvo no Supabase e o erro fica apenas nos logs internos do serviÃ§o principal.
 
 ## Google Sheets opcional
 

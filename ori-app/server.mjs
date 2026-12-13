@@ -13,6 +13,8 @@ const internalSecret = process.env.TRINCA_PREVIEW_SECRET?.trim() || internalPass
 const supabaseUrl = process.env.SUPABASE_URL?.trim().replace(/\/$/, '') || '';
 const supabaseServiceRoleKey = process.env.SUPABASE_SECRET_KEY?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
 const sheetsWebhookUrl = process.env.WAITLIST_GOOGLE_SHEETS_WEBHOOK_URL?.trim() || '';
+const resendApiKey = process.env.RESEND_API_KEY?.trim() || '';
+const resendFromEmail = process.env.RESEND_FROM_EMAIL?.trim() || '';
 const internalCookieName = 'tarot_ori_internal_access';
 const requestBuckets = new Map();
 const appRouteRoots = new Set(['splash','welcome','auth','listen','home','read','draw','reading','library','card','journal','history','campaign','journey','profile','about','billing']);
@@ -131,6 +133,46 @@ function normalizeLead(body) {
   return { name, email, phone, consent, emailOk };
 }
 
+function escapeHtml(value = '') {
+  return String(value).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+}
+
+function waitlistConfirmationEmail(lead) {
+  const name = escapeHtml(lead.name);
+  const textName = lead.name;
+  return {
+    subject: 'Seu cadastro no Tarot Ori está confirmado',
+    text: `Oi, ${textName}. Que bom ter você por aqui.\n\nO Ori nasceu de uma ideia simples: uma leitura de tarot não precisa acabar quando as cartas voltam para o baralho. Aqui, cada carta fica junto do que você vive, sente e registra. Com o tempo, você começa a enxergar o próprio caminho.\n\nEm 20/12 você recebe o convite para entrar no Ori. Fique de olho na sua caixa de entrada (e no spam).\n\nAté lá, fica uma pergunta: o que de 2026 você quer lembrar, e o que quer deixar para trás?\n\nA gente se vê em breve.\n\nEquipe Tarot Ori\n\nA sabedoria que te habita.\n\nP.S.: Acompanhe a estreia no Instagram @ori_tarot`,
+    html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f5f0e6;color:#5b5146;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden;opacity:0">Sua jornada começa aqui.</div><div style="max-width:620px;margin:0 auto;padding:36px 22px"><div style="background:#fffdf8;border:1px solid #ddcfb8;padding:42px 34px"><p style="margin:0 0 28px;color:#b27a42;letter-spacing:.24em;font-size:12px;text-transform:uppercase">TAROT ORI</p><h1 style="margin:0 0 24px;color:#50463c;font-family:Georgia,serif;font-size:32px;font-weight:400;line-height:1.2">Seu cadastro está confirmado.</h1><p style="font-size:17px;line-height:1.7">Oi, ${name}. Que bom ter você por aqui.</p><p style="font-size:16px;line-height:1.75">O Ori nasceu de uma ideia simples: uma leitura de tarot não precisa acabar quando as cartas voltam para o baralho. Aqui, cada carta fica junto do que você vive, sente e registra. Com o tempo, você começa a enxergar o próprio caminho.</p><p style="font-size:16px;line-height:1.75">Em <strong>20/12</strong> você recebe o convite para entrar no Ori. Fique de olho na sua caixa de entrada (e no spam).</p><div style="margin:30px 0;padding:22px;border-left:2px solid #b27a42;background:#f8f2e8;font-family:Georgia,serif;font-size:18px;line-height:1.6">Até lá, fica uma pergunta: o que de 2026 você quer lembrar, e o que quer deixar para trás?</div><p style="font-size:16px;line-height:1.75">A gente se vê em breve.<br><br>Equipe Tarot Ori</p><p style="margin:32px 0 0;color:#b27a42;font-family:Georgia,serif;font-style:italic">A sabedoria que te habita.</p><p style="margin:30px 0 0;color:#776b5d;font-size:14px;line-height:1.6"><strong>P.S.:</strong> Acompanhe a estreia no Instagram <a href="https://www.instagram.com/ori_tarot" style="color:#a86837">@ori_tarot</a></p></div><p style="padding:22px 8px 0;color:#8b7d6b;text-align:center;font-size:12px">© 2026 Tarot Ori. Todos os direitos reservados.</p></div></body></html>`
+  };
+}
+
+async function sendWaitlistConfirmation(lead) {
+  if (!resendApiKey || !resendFromEmail) {
+    console.error('[waitlist] RESEND_API_KEY or RESEND_FROM_EMAIL is not configured.');
+    return false;
+  }
+  const email = waitlistConfirmationEmail(lead);
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({from: resendFromEmail, to: [lead.email], subject: email.subject, html: email.html, text: email.text})
+    });
+    if (!response.ok) {
+      console.error('[waitlist] Resend failed:', response.status, await response.text());
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error('[waitlist] Resend failed:', error?.message || 'network_error');
+    return false;
+  }
+}
+
 async function saveWaitlistLead(lead) {
   if (!supabaseUrl || !supabaseServiceRoleKey) {
     console.error('[waitlist] SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not configured.');
@@ -168,6 +210,7 @@ async function saveWaitlistLead(lead) {
       console.error('[waitlist] Google Sheets sync failed:', error?.message || 'network_error');
     }
   }
+  await sendWaitlistConfirmation(lead);
   return true;
 }
 
