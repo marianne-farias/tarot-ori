@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tarot Ori — Acesso interno</title>
+    <link rel="stylesheet" href="/capture.css">
+  </head>
+  <body class="internal-access-page">
+    <main class="internal-access-card">
+      <img src="/capture-assets/logo.png" alt="Tarot Ori">
+      <p class="capture-eyebrow">Acesso interno</p>
+      <h1>Área da Trinca.</h1>
+      <p>Esta rota é reservada para continuar a construção e os testes do web app.</p>
+      <form method="post" action="/internal-access">
+        <label>Senha<input type="password" name="password" autocomplete="current-password" required autofocus></label>
+        <button class="capture-button" type="submit">Entrar <span aria-hidden="true">→</span></button>
+      </form>
+      <p class="internal-error">{{ERROR}}</p>
+      <a href="/">Voltar para a página pública</a>
+    </main>
+  </body>
+</html>
