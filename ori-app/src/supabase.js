@@ -205,6 +205,15 @@ export async function saveProfile(displayName) {
   }, { onConflict: 'user_id' }).select('display_name,auto_save_readings,reduced_motion').single();
 }
 
+export async function syncPersonalState({ favorites = [], daily = {}, checkins = {} } = {}) {
+  const supabase = await getClient();
+  return supabase.rpc('sync_personal_state', {
+    p_favorites: Array.isArray(favorites) ? favorites : [],
+    p_daily: daily && typeof daily === 'object' && !Array.isArray(daily) ? daily : {},
+    p_checkins: checkins && typeof checkins === 'object' && !Array.isArray(checkins) ? checkins : {}
+  });
+}
+
 export async function saveFirstListening({ status, answers, intention }) {
   const supabase = await getClient();
   const user = await getCurrentUser(supabase);

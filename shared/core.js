@@ -1,7 +1,7 @@
 import {mvpSpreads} from './catalog.js';
 export const STORAGE_KEY='tarot-ori:v1';
 const readingCounts=Object.fromEntries([...mvpSpreads.map(spread=>[spread.id,spread.count]),['one',1],['three',3]]);
-export function freshState(){return {version:1,onboarded:false,profile:{name:'',answers:{},listened:false},entries:[],readings:[],favorites:[],daily:{},checkins:{},campaign:{slug:null,joinedAt:null},aiConsent:{granted:false,includeDiary:true,includeDreams:false,includeReadings:true}};}
+export function freshState(){return {version:1,accountId:null,onboarded:false,profile:{name:'',answers:{},listened:false},entries:[],readings:[],favorites:[],daily:{},checkins:{},campaign:{slug:null,joinedAt:null},aiConsent:{granted:false,includeDiary:true,includeDreams:false,includeReadings:true}};}
 export function localDate(date=new Date()){return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;}
 export function drawCards(deck,count,rng=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296){if(!Number.isInteger(count)||count<1||count>deck.length)throw Error('Quantidade inválida');const copy=[...deck];for(let i=0;i<count;i++){const j=i+Math.floor(rng()*(copy.length-i));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy.slice(0,count);}
 export function drawOrientations(count,probability=.2,rng=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296){if(!Number.isInteger(count)||count<1||count>78||!Number.isFinite(probability)||probability<0||probability>1)throw Error('Quantidade ou probabilidade inválida');return Array.from({length:count},()=>rng()<probability?'reversed':'upright');}

@@ -2,7 +2,7 @@ import {cards,byId,suits,questions,spreads as legacySpreads,mvpCards,mvpSpreads}
 import {DEFAULT_CAMPAIGN_CONFIG,normalizeCampaignConfig,campaignPhase} from '../shared/campaign.js';
 import {STORAGE_KEY,freshState,localDate,drawCards,drawOrientations,escapeHTML as esc,loadState,saveState,validateState} from '../shared/core.js';
 import {icon} from './icons.js';
-import {admitJourneyQuestion,cancelOriPlusSubscription,createDiaryEntry,createOriPlusCheckout,createReadingSession,deleteDiaryEntry,exportAccountData,fetchAccount,fetchBillingStatus,fetchCampaignConfig,fetchSavedReadings,getCampaignParticipant,getCurrentSession,getJourneyQuestion,getJourneyReport,getLatestJourneyReport,getReadingSession,joinCampaign,readableAuthError,readableReadingError,requestAccountDeletion,requestJourneyReport,saveFirstListening,saveJourneyConsent,saveProfile,sendAccessCode,signOut,subscribeToAuthChanges,supabaseConfigured,tagReadingCampaign,updateDiaryEntry,verifyAccessCode,revealReadingPosition,setReadingSaved,billingApiUrl} from './supabase.js';
+import {admitJourneyQuestion,cancelOriPlusSubscription,createDiaryEntry,createOriPlusCheckout,createReadingSession,deleteDiaryEntry,exportAccountData,fetchAccount,fetchBillingStatus,fetchCampaignConfig,fetchSavedReadings,getCampaignParticipant,getCurrentSession,getJourneyQuestion,getJourneyReport,getLatestJourneyReport,getReadingSession,joinCampaign,readableAuthError,readableReadingError,requestAccountDeletion,requestJourneyReport,saveFirstListening,saveJourneyConsent,saveProfile,sendAccessCode,signOut,subscribeToAuthChanges,supabaseConfigured,syncPersonalState,tagReadingCampaign,updateDiaryEntry,verifyAccessCode,revealReadingPosition,setReadingSaved,billingApiUrl} from './supabase.js';
 const app=document.querySelector('#app');
 const spreads=mvpSpreads;
 const allSpreads=[...mvpSpreads,...legacySpreads];
@@ -12,7 +12,7 @@ state.aiConsent={granted:Boolean(state.aiConsent?.granted),includeDiary:state.ai
 state.campaign={slug:state.campaign?.slug||null,joinedAt:state.campaign?.joinedAt||null};
 let campaignConfig=DEFAULT_CAMPAIGN_CONFIG,campaignReady=!supabaseConfigured,campaignParticipant=null,campaignBusy=false;
 let intro=0,listenStep=-2,listenAnswers={...state.profile.answers},draw=null,deckFilter='all',search='',favoriteOnly=false,journalFilter='all',journalSearch='',entryDraft=null,toastTimer;
-let authStage='email',authEmail='',authBusy=false,authError='',authCooldownUntil=0,authSession=null,authReady=!supabaseConfigured,readingBusy=false,readingError='',journeyQuestion=null,journeyBusy=false,journeyError='',journeyPollTimer=null,campaignReport=null,campaignReportLoaded=false,campaignReportBusy=false,campaignReportPollTimer=null;
+let authStage='email',authEmail='',authBusy=false,authError='',authCooldownUntil=0,authSession=null,authReady=!supabaseConfigured,readingBusy=false,readingError='',journeyQuestion=null,journeyBusy=false,journeyError='',journeyPollTimer=null,campaignReport=null,campaignReportLoaded=false,campaignReportBusy=false,campaignReportPollTimer=null,personalStateSyncQueue=Promise.resolve();
 try { const pending=JSON.parse(sessionStorage.getItem('ori-pending')||'null'); if(pending?.draw&&allSpreads.some(x=>x.id===pending.draw.spread)&&(!pending.draw.cards||pending.draw.serverSessionId||pending.draw.cards.every(id=>byId[id])))draw=pending.draw; if(pending?.entryDraft)entryDraft=pending.entryDraft; } catch {}
 function savePending(){try{sessionStorage.setItem('ori-pending',JSON.stringify({draw,entryDraft}));}catch{}}
 const uid=()=>crypto.randomUUID();
@@ -54,7 +54,42 @@ function historyCard(r){return `<a href="#reading/${r.id}" class="history-card">
 function readPage(){return shell(`${heading('AS CARTAS COMO ESPELHO','Encontre um novo olhar.','Traga o que está vivo em você. Não é preciso ter uma pergunta perfeita.')}<div class="reading-intro"><div><span class="small-ornament">— ✦ —</span><h2>Uma pausa para<br>ouvir o seu Ori.</h2><p>As cartas não determinam seu caminho.<br>Elas abrem espaço para você refletir sobre ele.</p></div><div class="card-fan"><img src="/assets/card-back.webp" alt="Verso do Tarot Ori"><img src="/assets/card-back.webp" alt=""><img src="/assets/card-back.webp" alt=""></div></div><h2 class="section-heading">Como você deseja se escutar?</h2><div class="spread-grid">${spreads.map(s=>`<button class="spread-option" data-action="choose-spread" data-value="${s.id}"><span class="tile-icon">${icon(s.icon)}</span><span class="eyebrow">${s.count} ${s.count===1?'CARTA':'CARTAS'}</span><h3>${s.name}</h3><p>${s.description}</p><span class="position-preview">${s.positions.join(' · ')}</span><span class="action-link">Escolher esta tiragem ${icon('arrow')}</span></button>`).join('')}</div><p class="quiet-note">Você pode guardar cada leitura e voltar a ela quando desejar.</p>`,'read');}
 function firstRow(data){return Array.isArray(data)?data[0]:data;}
 function mergeRemoteReadings(rows=[]){const remoteById=new Map(rows.map(row=>[row.remoteSessionId,row]));const localLinked=state.readings.filter(reading=>reading.remoteSessionId&&remoteById.has(reading.remoteSessionId));const localOnly=state.readings.filter(reading=>!reading.remoteSessionId||!remoteById.has(reading.remoteSessionId));const synced=localLinked.map(reading=>({...remoteById.get(reading.remoteSessionId),id:reading.id,note:reading.note||''}));const missing=rows.filter(row=>!state.readings.some(reading=>reading.remoteSessionId===row.remoteSessionId));state.readings=[...synced,...localOnly,...missing].sort((a,b)=>Date.parse(b.date)-Date.parse(a.date));for(const reading of rows){if(reading.spread==='daily'&&reading.cards?.[0])state.daily[reading.localDay||localDate(new Date(reading.date))]=reading.cards[0];}}
-const hydrateAccountBase=hydrateAccount;hydrateAccount=async function(){await hydrateAccountBase();if(!supabaseConfigured||!authSession)return;try{const {data,error}=await fetchSavedReadings();if(error)return;mergeRemoteReadings(data||[]);commit();if(route()==='home')render();}catch{}};
+function applyRemotePersonalState(row){
+  if(!row)return;
+  if(Array.isArray(row.favorites))state.favorites=[...new Set(row.favorites.filter(id=>byId[id]))];
+  if(row.daily&&typeof row.daily==='object'&&!Array.isArray(row.daily))state.daily={...row.daily};
+  if(row.checkins&&typeof row.checkins==='object'&&!Array.isArray(row.checkins))state.checkins={...row.checkins};
+}
+async function syncPersonalStateRemote(){
+  if(!supabaseConfigured||!authSession)return;
+  personalStateSyncQueue=personalStateSyncQueue.then(async()=>{
+    try{
+      const {data,error}=await syncPersonalState({favorites:state.favorites,daily:state.daily,checkins:state.checkins});
+      if(error)throw error;
+      applyRemotePersonalState(firstRow(data));
+      commit();
+      accountSyncFailureNotified=false;
+    }catch{
+      if(!accountSyncFailureNotified){toast('NÃ£o foi possÃ­vel sincronizar suas preferÃªncias agora.');accountSyncFailureNotified=true;}
+    }
+  });
+  return personalStateSyncQueue;
+}
+const hydrateAccountBase=hydrateAccount;hydrateAccount=async function(){
+  const accountId=authSession?.user?.id;
+  if(accountId&&state.accountId&&state.accountId!==accountId){
+    state=freshState();
+    state.accountId=accountId;
+    listenAnswers={};
+    draw=null;
+    entryDraft=null;
+  }
+  await hydrateAccountBase();
+  if(!supabaseConfigured||!authSession)return;
+  state.accountId=accountId||state.accountId;
+  await syncPersonalStateRemote();
+  try{const {data,error}=await fetchSavedReadings();if(error)return;mergeRemoteReadings(data||[]);commit();if(route()==='home')render();}catch{}
+};
 const saveDrawBase=saveDraw;saveDraw=async function(){const dailyDate=draw?.spread==='daily'?localDate():null;const existingRemote=draw?.serverSessionId?state.readings.find(reading=>reading.remoteSessionId===draw.serverSessionId):null;const existingDaily=dailyDate?state.readings.find(reading=>reading.spread==='daily'&&localDate(new Date(reading.date))===dailyDate):null;const existing=existingRemote||existingDaily;if(existing){if(dailyDate&&existing.cards?.[0])state.daily[dailyDate]=existing.cards[0];draw.saved=existing.id;commit();savePending();navigate('reading/'+existing.id);return;}await saveDrawBase();if(dailyDate&&draw?.cards?.[0]){state.daily[dailyDate]=draw.cards[0];commit();}};
 const revealServerPositionBase=revealServerPosition;revealServerPosition=async function(index){const isDaily=draw?.spread==='daily';await revealServerPositionBase(index);if(isDaily&&draw?.serverSessionId&&draw.revealed.length>=Number(draw.serverTotal||0)&&!draw.saved)await saveDraw();};
 function withTimeout(promise, milliseconds=15000){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('reading_timeout')),milliseconds)})]).finally(()=>clearTimeout(timer));}
@@ -107,7 +142,7 @@ function syncFirstListening(status='not_started'){if(!supabaseConfigured||!authS
 function saveListening(status='not_started'){if(listenStep===6)listenAnswers.intention=document.querySelector('#intention')?.value||'';state.profile.answers={...listenAnswers};commit();syncFirstListening(status);}
 function nextQuestion(skip=false){saveListening();if(listenStep===6){state.profile.listened=true;commit();syncFirstListening('completed');listenStep=7;}else listenStep++;render();window.scrollTo(0,0);}
 async function saveDraw(){if(!draw)return;if(draw.saved){navigate('reading/'+draw.saved);return;}if(draw.serverSessionId&&supabaseConfigured&&authSession){readingBusy=true;readingError='';render();try{const {data,error}=await setReadingSaved(draw.serverSessionId,true);if(error)throw error;if(!firstRow(data)?.is_saved)throw Error('reading_not_completed');}catch(error){readingBusy=false;readingError=readableReadingError(error);render();return;}readingBusy=false;}const r={id:uid(),date:new Date().toISOString(),spread:draw.spread,question:draw.question||'',cards:[...draw.cards],orientations:Array.isArray(draw.orientations)?[...draw.orientations]:draw.cards.map(()=>'upright'),note:'',remoteSessionId:draw.serverSessionId||null,campaignSlug:draw.campaignSlug||null};state.readings.unshift(r);commit();draw.saved=r.id;savePending();navigate('reading/'+r.id);}
-function daily(){const key=localDate();let c=state.daily[key];if(!c){c=drawCards(mvpCards,1)[0].id;state.daily[key]=c;}let reading=state.readings.find(r=>r.spread==='daily'&&localDate(new Date(r.date))===key);if(!reading){reading={id:uid(),date:new Date().toISOString(),spread:'daily',question:'',cards:[c],orientations:drawOrientations(1),note:''};state.readings.unshift(reading);}commit();navigate('reading/'+reading.id);}
+function daily(){const key=localDate();let c=state.daily[key];if(!c){c=drawCards(mvpCards,1)[0].id;state.daily[key]=c;}let reading=state.readings.find(r=>r.spread==='daily'&&localDate(new Date(r.date))===key);if(!reading){reading={id:uid(),date:new Date().toISOString(),spread:'daily',question:'',cards:[c],orientations:drawOrientations(1),note:''};state.readings.unshift(reading);}commit();if(supabaseConfigured&&authSession)void syncPersonalStateRemote();navigate('reading/'+reading.id);}
 function confirmDialog(title,body,onConfirm,label='Confirmar'){const previous=document.activeElement;const dialog=document.createElement('dialog');dialog.innerHTML=`<form method="dialog"><p class="eyebrow">SEU ESPAÇO</p><h2>${title}</h2><p>${body}</p><div class="dialog-actions"><button class="btn outline" value="cancel" autofocus>Cancelar</button><button class="btn primary" value="confirm">${label}</button></div></form>`;document.body.append(dialog);dialog.addEventListener('close',()=>{if(dialog.returnValue==='confirm')onConfirm();dialog.remove();previous?.focus();});dialog.showModal();}
 async function requestAuthCode(email){if(authCooldownUntil>Date.now()){authError='Aguarde alguns segundos antes de solicitar outro código para este e-mail.';render();return;}authCooldownUntil=Date.now()+3500;window.setTimeout(()=>{if(authCooldownUntil<=Date.now())render();},3600);authBusy=true;authError='';authEmail=email;render();try{const {error}=await sendAccessCode(email);if(error)throw error;authStage='code';authBusy=false;render();}catch(error){authBusy=false;authError=readableAuthError(error);render();}}
 async function confirmAuthCode(token){authBusy=true;authError='';render();try{const {data,error}=await verifyAccessCode(authEmail,token);if(error)throw error;authSession=data.session;await hydrateAccount();authBusy=false;authStage='email';listenStep=-2;navigate(state.onboarded?'home':'listen');}catch(error){authBusy=false;authError=readableAuthError(error);render();}}
@@ -350,6 +385,11 @@ render();
 app.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action;if(action==='auth-open'){authStage='email';authEmail='';authError='';navigate('auth');}else if(action==='auth-back'){authStage='email';authEmail='';authError='';navigate('welcome');}else if(action==='auth-edit-email'){authStage='email';authError='';render();}else if(action==='auth-resend'){requestAuthCode(authEmail);}else if(action==='logout'){logoutAccount();}else if(action==='delete-account'){confirmDialog('Excluir sua conta agora?','Sua conta, tiragens salvas, Diário, Primeira Escuta e dados da Jornada serão removidos. Essa ação não pode ser desfeita.',()=>{void deleteAccount();},'Excluir definitivamente');}});
 app.addEventListener('submit',e=>{const f=e.target;if(f.id!=='auth-form')return;e.preventDefault();const data=new FormData(f);const email=String(data.get('email')||'').trim();if(authStage==='email'){if(!email){authError='Digite um e-mail válido.';render();return;}requestAuthCode(email);}else{const token=String(data.get('token')||'').replace(/\s/g,'');if(!token){authError='Digite o código recebido ou clique no link de confirmação enviado por e-mail.';render();return;}if(!/^\d{8}$/.test(token)){authError='Digite os 8 dígitos do código recebido por e-mail.';render();return;}confirmAuthCode(token);}});
 app.addEventListener('submit',e=>{const f=e.target;if(!['profile-form','name-form'].includes(f.id))return;const data=new FormData(f);syncProfileName(String(data.get('name')||'').trim());});
+app.addEventListener('click',e=>{
+  const button=e.target.closest('[data-action="mood"],[data-action="favorite"],[data-action="daily"]');
+  if(!button)return;
+  queueMicrotask(()=>void syncPersonalStateRemote());
+},true);
 app.addEventListener('submit',e=>{if(e.target.id!=='draw-form'||!supabaseConfigured||!authSession)return;e.preventDefault();e.stopImmediatePropagation();const data=new FormData(e.target);draw.question=String(data.get('question')||'').trim();startServerReading();},true);
 app.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(!b)return;const action=b.dataset.action;if(action==='reveal'&&draw?.serverSessionId){e.preventDefault();e.stopImmediatePropagation();revealServerPosition(Number(b.dataset.index));}else if((action==='daily'||action==='campaign-moment')&&supabaseConfigured&&authSession){e.preventDefault();e.stopImmediatePropagation();draw={spread:'daily',question:'',cards:null,revealed:[],serverPending:true,campaignSlug:action==='campaign-moment'?campaignConfig.slug:null};navigate('draw');startServerReading();}},true);
 const hydrateAccountOriginal=hydrateAccount;
