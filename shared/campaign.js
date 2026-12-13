@@ -4,6 +4,7 @@ export const DEFAULT_CAMPAIGN_CONFIG = Object.freeze({
   startsAt: '2026-12-20T00:00:00-03:00',
   analysisAt: '2026-12-26T00:00:00-03:00',
   closingAt: '2026-12-30T00:00:00-03:00',
+  retentionAt: '2027-01-01T00:00:00-03:00',
   endsAt: '2027-01-07T23:59:59-03:00',
   config: {}
 });
@@ -17,10 +18,11 @@ export function normalizeCampaignConfig(row = {}) {
     startsAt: row.startsAt || row.starts_at || DEFAULT_CAMPAIGN_CONFIG.startsAt,
     analysisAt: row.analysisAt || row.analysis_at || DEFAULT_CAMPAIGN_CONFIG.analysisAt,
     closingAt: row.closingAt || row.closing_at || DEFAULT_CAMPAIGN_CONFIG.closingAt,
+    retentionAt: row.retentionAt || row.retention_at || row.config?.retentionAt || row.config?.retention_at || DEFAULT_CAMPAIGN_CONFIG.retentionAt,
     endsAt: row.endsAt || row.ends_at || DEFAULT_CAMPAIGN_CONFIG.endsAt,
     config: row.config && typeof row.config === 'object' ? row.config : {}
   };
-  for (const key of ['startsAt', 'analysisAt', 'closingAt', 'endsAt']) {
+  for (const key of ['startsAt', 'analysisAt', 'closingAt', 'retentionAt', 'endsAt']) {
     if (!Number.isFinite(Date.parse(config[key]))) config[key] = DEFAULT_CAMPAIGN_CONFIG[key];
   }
   return config;
@@ -33,6 +35,7 @@ export function campaignPhase(campaign = DEFAULT_CAMPAIGN_CONFIG, now = new Date
   if (now < new Date(config.startsAt)) return 'prelaunch';
   if (now < new Date(config.analysisAt)) return 'activation';
   if (now < new Date(config.closingAt)) return 'analysis';
+  if (now < new Date(config.retentionAt)) return 'closing';
   return 'retention';
 }
 

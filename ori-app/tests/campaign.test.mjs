@@ -15,7 +15,8 @@ test('campaign phases are reversible and date-driven', () => {
   assert.equal(campaignPhase(active, new Date('2026-12-19T12:00:00-03:00')), 'prelaunch');
   assert.equal(campaignPhase(active, new Date('2026-12-21T12:00:00-03:00')), 'activation');
   assert.equal(campaignPhase(active, new Date('2026-12-27T12:00:00-03:00')), 'analysis');
-  assert.equal(campaignPhase(active, new Date('2027-01-02T12:00:00-03:00')), 'retention');
+  assert.equal(campaignPhase(active, new Date('2026-12-30T12:00:00-03:00')), 'closing');
+  assert.equal(campaignPhase(active, new Date('2027-01-01T12:00:00-03:00')), 'retention');
   assert.equal(campaignPhase(active, new Date('2027-01-08T12:00:00-03:00')), 'ended');
 });
 

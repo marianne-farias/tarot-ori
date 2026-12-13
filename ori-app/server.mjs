@@ -7,7 +7,8 @@ const root = process.cwd();
 const sharedRoot = path.resolve(root, '..', 'shared');
 const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || '0.0.0.0';
-const publicSiteMode = process.env.PUBLIC_SITE_MODE?.trim().toLowerCase() === 'app' ? 'app' : 'capture';
+const requestedPublicSiteMode = process.env.PUBLIC_SITE_MODE?.trim().toLowerCase();
+const publicSiteMode = new Set(['capture', 'campaign', 'app']).has(requestedPublicSiteMode) ? requestedPublicSiteMode : 'capture';
 const internalPassword = process.env.TRINCA_PREVIEW_PASSWORD?.trim() || '';
 const internalSecret = process.env.TRINCA_PREVIEW_SECRET?.trim() || internalPassword;
 const supabaseUrl = process.env.SUPABASE_URL?.trim().replace(/\/$/, '') || '';
@@ -45,7 +46,7 @@ function resolveRequest(pathname) {
   const relative = pathname === '/config.js' || pathname.startsWith('/assets/') || pathname.startsWith('/capture-assets/')
     ? `public${pathname}`
     : pathname === '/'
-      ? publicSiteMode === 'app' ? 'index.html' : 'capture.html'
+      ? publicSiteMode === 'capture' ? 'capture.html' : 'index.html'
       : `.${pathname}`;
   const file = path.resolve(root, relative);
   if (!(file === root || file.startsWith(root + path.sep))) {
@@ -119,7 +120,7 @@ function withinRateLimit(req) {
 }
 
 function isPublicAppRoute(pathname) {
-  if (publicSiteMode !== 'app' || !pathname.startsWith('/') || pathname.startsWith('/assets/') || pathname.startsWith('/shared/') || pathname.startsWith('/capture-assets/')) return false;
+  if (!['campaign', 'app'].includes(publicSiteMode) || !pathname.startsWith('/') || pathname.startsWith('/assets/') || pathname.startsWith('/shared/') || pathname.startsWith('/capture-assets/')) return false;
   const rootSegment = pathname.slice(1).split('/')[0];
   return appRouteRoots.has(rootSegment);
 }
@@ -218,6 +219,9 @@ http
   .createServer(async (req, res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      if (pathname === '/' && publicSiteMode === 'campaign') {
+        return send(res, 302, '', {Location: '/campaign', 'Cache-Control': 'no-store'});
+      }
       if (pathname === '/health') {
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
@@ -253,7 +257,7 @@ http
         const saved = await saveWaitlistLead(lead);
         return sendJson(res, saved ? 200 : 503, saved ? {ok: true} : {ok: false, code: 'waitlist_unavailable'});
       }
-      if (pathname === '/trinca' || pathname === '/trinca/' || pathname.startsWith('/trinca/') || (pathname === '/index.html' && publicSiteMode !== 'app')) {
+      if (pathname === '/trinca' || pathname === '/trinca/' || pathname.startsWith('/trinca/') || (pathname === '/index.html' && publicSiteMode === 'capture')) {
         if (!hasInternalAccess(req)) return renderInternalAccess(res, new URL(req.url, 'http://localhost').searchParams.get('error') || '');
         const body = await readFile(path.resolve(root, 'index.html'));
         return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
