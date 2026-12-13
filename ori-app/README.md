@@ -65,4 +65,4 @@ node --test tests/*.test.mjs
 node build.mjs
 ```
 
-O diretório `dist/` contém a aplicação estática completa para hospedagem. As rotas usam fragmentos de URL e não exigem configuração de reescrita no servidor. O servidor incluído é apenas para desenvolvimento local.
+O diretório `dist/` contém a aplicação estática completa para hospedagem. As rotas usam caminhos reais, como `/home`, `/read` e `/profile`; o servidor entrega o shell da aplicação para essas rotas. O servidor incluído também é usado em produção no serviço web do Railway.

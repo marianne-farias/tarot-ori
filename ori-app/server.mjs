@@ -15,6 +15,7 @@ const supabaseServiceRoleKey = process.env.SUPABASE_SECRET_KEY?.trim() || proces
 const sheetsWebhookUrl = process.env.WAITLIST_GOOGLE_SHEETS_WEBHOOK_URL?.trim() || '';
 const internalCookieName = 'tarot_ori_internal_access';
 const requestBuckets = new Map();
+const appRouteRoots = new Set(['splash','welcome','auth','listen','home','read','draw','reading','library','card','journal','history','campaign','journey','profile','about','billing']);
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -22,6 +23,8 @@ const types = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json',
   '.webp': 'image/webp',
+  '.jpeg': 'image/jpeg',
+  '.jpg': 'image/jpeg',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2',
@@ -113,6 +116,12 @@ function withinRateLimit(req) {
   return bucket.count <= 8;
 }
 
+function isPublicAppRoute(pathname) {
+  if (publicSiteMode !== 'app' || !pathname.startsWith('/') || pathname.startsWith('/assets/') || pathname.startsWith('/shared/') || pathname.startsWith('/capture-assets/')) return false;
+  const rootSegment = pathname.slice(1).split('/')[0];
+  return appRouteRoots.has(rootSegment);
+}
+
 function normalizeLead(body) {
   const name = typeof body?.nome === 'string' ? body.nome.trim() : '';
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -201,8 +210,12 @@ http
         const saved = await saveWaitlistLead(lead);
         return sendJson(res, saved ? 200 : 503, saved ? {ok: true} : {ok: false, code: 'waitlist_unavailable'});
       }
-      if (pathname === '/trinca' || pathname === '/trinca/' || (pathname === '/index.html' && publicSiteMode !== 'app')) {
+      if (pathname === '/trinca' || pathname === '/trinca/' || pathname.startsWith('/trinca/') || (pathname === '/index.html' && publicSiteMode !== 'app')) {
         if (!hasInternalAccess(req)) return renderInternalAccess(res, new URL(req.url, 'http://localhost').searchParams.get('error') || '');
+        const body = await readFile(path.resolve(root, 'index.html'));
+        return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
+      }
+      if (isPublicAppRoute(pathname)) {
         const body = await readFile(path.resolve(root, 'index.html'));
         return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
       }
