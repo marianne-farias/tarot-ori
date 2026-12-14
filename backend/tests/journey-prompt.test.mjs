@@ -21,6 +21,22 @@ test('source selection obeys the consent scope', () => {
   assert.deepEqual(selectJourneySources({ sources, consent: { granted: true, includeDiary: false, includeDreams: false, includeReadings: false } }).map((source) => source.sourceId), ['user-1']);
 });
 
+test('AI answers saved in the Diary are excluded from future analysis', () => {
+  const selected = selectJourneySources({
+    sources: [{
+      sourceId: 'journey-answer-1',
+      sourceType: 'journey_answer',
+      sourceVersion: 1,
+      occurredAt: '2026-12-13T10:00:00Z',
+      title: 'Resposta da Jornada',
+      body: '{"summary":"texto gerado"}'
+    }],
+    consent: { granted: true, includeDiary: true, includeDreams: true, includeReadings: true }
+  });
+
+  assert.deepEqual(selected, []);
+});
+
 test('evidence counts are deterministic and preserve orientation', () => {
   const evidence = buildJourneyEvidence(selectJourneySources({ sources, consent: { granted: true, includeDiary: true, includeDreams: true, includeReadings: true, includeFirstListening: false } }));
   assert.equal(evidence.sourceCount, 3);

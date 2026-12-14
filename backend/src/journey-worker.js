@@ -2,6 +2,10 @@ import { buildJourneyQuestionPrompt, selectJourneySources } from './journey-prom
 
 export async function processJourneyQuestion({ question, sources, consent, provider, save }) {
   if (!question?.id || typeof question.prompt !== 'string') throw new Error('Invalid journey question job');
+  if (question.status === 'invalidated') {
+    await save({ questionId: question.id, status: 'invalidated', answer: null, consumeQuota: false, errorCode: 'source_invalidated' });
+    return { status: 'invalidated' };
+  }
   if (question.status !== 'pending' && question.status !== 'processing') return { status: question.status };
 
   const eligibleSources = selectJourneySources({ sources, consent, requestedIds: question.sourceIds });
