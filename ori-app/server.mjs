@@ -257,6 +257,10 @@ http
         const saved = await saveWaitlistLead(lead);
         return sendJson(res, saved ? 200 : 503, saved ? {ok: true} : {ok: false, code: 'waitlist_unavailable'});
       }
+      if (pathname === '/lista/sucesso' || pathname === '/lista/sucesso/') {
+        const body = await readFile(path.resolve(root, 'capture-success.html'));
+        return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
+      }
       if (pathname === '/trinca' || pathname === '/trinca/' || pathname.startsWith('/trinca/') || (pathname === '/index.html' && publicSiteMode === 'capture')) {
         if (!hasInternalAccess(req)) return renderInternalAccess(res, new URL(req.url, 'http://localhost').searchParams.get('error') || '');
         const body = await readFile(path.resolve(root, 'index.html'));

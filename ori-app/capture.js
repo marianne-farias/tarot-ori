@@ -30,9 +30,7 @@ form.addEventListener('submit', async (event) => {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.ok) throw new Error(result.code || 'waitlist_failed');
-    form.reset();
-    form.hidden = true;
-    status.textContent = 'Você está na lista! O convite chega em primeira mão.';
+    window.location.assign('/lista/sucesso');
   } catch (error) {
     status.textContent = error.message === 'invalid_input'
       ? 'Confira seus dados e tente novamente.'
