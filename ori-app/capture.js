@@ -30,6 +30,7 @@ form.addEventListener('submit', async (event) => {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.ok) throw new Error(result.code || 'waitlist_failed');
+    sessionStorage.setItem('tarot_ori_waitlist_success', '1');
     window.location.assign('/lista/sucesso');
   } catch (error) {
     status.textContent = error.message === 'invalid_input'
