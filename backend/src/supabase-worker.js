@@ -61,6 +61,65 @@ export class SupabaseWorkerRepository {
     return Array.isArray(rows) ? rows[0] || null : rows;
   }
 
+  async claimReadingInterpretationJob(workerId = randomUUID()) {
+    const rows = await this.rpc('claim_reading_interpretation_job', { p_worker_id: workerId });
+    return Array.isArray(rows) ? rows[0] || null : rows;
+  }
+
+  async loadReadingInterpretationContext(readingId) {
+    const readings = await this.request(`reading_sessions?select=id,user_id,catalog_version_id,spread_id,intention,status,is_saved,created_at&id=eq.${readingId}&limit=1`);
+    const reading = readings?.[0];
+    if (!reading || !reading.is_saved || reading.status !== 'completed') throw new Error('Reading is not eligible for interpretation.');
+    const [spreadRows, positions] = await Promise.all([
+      this.request(`spreads?select=name,purpose&catalog_version_id=eq.${reading.catalog_version_id}&spread_id=eq.${encodeURIComponent(reading.spread_id)}&limit=1`),
+      this.request(`reading_positions?select=position_number,card_id,orientation,revealed_at&reading_id=eq.${readingId}&order=position_number.asc`)
+    ]);
+    const spreadData = spreadRows?.[0];
+    if (!spreadData || !positions?.length || positions.some((position) => !position.revealed_at)) throw new Error('Reading positions are incomplete.');
+    const consents = await this.request(`consents?select=scope,granted_at,revoked_at&user_id=eq.${reading.user_id}&purpose=eq.journey_ai&policy_version=eq.journey-ai-v1&limit=1`);
+    const consent = consents?.[0];
+    const canReadReflections = Boolean(consent?.granted_at && !consent?.revoked_at && consent.scope?.include_diary !== false);
+    const [positionLabels, cards, reflections] = await Promise.all([
+      this.request(`spread_positions?select=position_number,label&catalog_version_id=eq.${reading.catalog_version_id}&spread_id=eq.${encodeURIComponent(reading.spread_id)}&order=position_number.asc`),
+      this.request(`cards?select=card_id,official_name,keywords,force_text,reversed_text,cultural_attributes&catalog_version_id=eq.${reading.catalog_version_id}&card_id=in.${asIn(positions.map((position) => position.card_id))}`),
+      canReadReflections
+        ? this.request(`diary_entries?select=title,body,occurred_at&type=in.(reflection,intuition,reading_note)&user_id=eq.${reading.user_id}&occurred_at=lt.${encodeURIComponent(reading.created_at)}&order=occurred_at.desc&limit=20`)
+        : Promise.resolve([])
+    ]);
+    const interpretedCards = positions.map((position) => {
+      const card = cards.find((candidate) => candidate.card_id === position.card_id);
+      const meaning = position.orientation === 'reversed' ? card?.reversed_text : card?.force_text;
+      if (!card || !meaning) throw new Error('Card editorial meaning is missing.');
+      return {
+        position: position.position_number,
+        positionName: positionLabels.find((item) => item.position_number === position.position_number)?.label || `Posição ${position.position_number}`,
+        name: card.official_name,
+        orientation: position.orientation,
+        keywords: card.keywords,
+        meaning
+      };
+    });
+    const reflectionsAuthorized = Boolean(consent?.granted_at && !consent?.revoked_at && consent.scope?.include_diary !== false);
+    if (!reading.intention?.trim() && !reflectionsAuthorized) throw Object.assign(new Error('No question or authorized reflection access.'), { code: 'no_interpretation_context' });
+    return {
+      reading: { id: reading.id, intention: reading.intention },
+      spread: { ...spreadData, positions: positionLabels.map((position) => position.label) },
+      cards: interpretedCards,
+      reflections: reflections || [],
+      reflectionsAuthorized
+    };
+  }
+
+  async finishReadingInterpretationJob({ jobId, executionToken, status, interpretation = null, errorCode = null }) {
+    return this.rpc('finish_reading_interpretation_job', {
+      p_job_id: jobId,
+      p_execution_token: executionToken,
+      p_status: status,
+      p_interpretation: interpretation,
+      p_error_code: errorCode
+    });
+  }
+
   async claimAccountDeleteJob(workerId = randomUUID()) {
     const rows = await this.rpc('claim_account_delete_job', { p_worker_id: workerId });
     return Array.isArray(rows) ? rows[0] || null : rows;

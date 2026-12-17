@@ -319,7 +319,9 @@ export async function fetchSavedReadings(limit = 50) {
       orientations: positions.map(position => position.orientation === 'reversed' ? 'reversed' : 'upright'),
       note: '',
       remoteSessionId: session.id,
-      campaignSlug: session.campaign_slug || null
+      campaignSlug: session.campaign_slug || null,
+      interpretationStatus: row.interpretation_status || 'not_requested',
+      interpretation: row.interpretation || null
     });
   }
   return { data: readings, error: null };

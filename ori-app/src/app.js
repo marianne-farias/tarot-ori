@@ -551,3 +551,80 @@ const serverDrawPageBeforeInstantReveal=serverDrawPage;
 serverDrawPage=function(spread){if(draw.serverPending&&!draw.serverSessionId)return serverDrawPageBeforeInstantReveal(spread);if(readingBusy)return shell(`<a href="#read" class="text-link back-link">${icon('back')} Tiragens</a>${heading('UM ENCONTRO, NO SEU TEMPO','Preparando sua leitura.','As cartas estão sendo organizadas para você.')}<div class="empty-state">${icon('spark')}<p>Aguarde um instante.</p></div>`,'read');const cards=serverRevealedCards(spread);if(draw.revealed.length>=spread.count)return shell(`<a href="#read" class="text-link back-link">${icon('back')} Tiragens</a>${heading('LEITURA PRONTA','Observe o que ficou deste encontro.','Você pode ler e guardar esta tiragem no seu tempo.')}<div class="reveal-grid count-${spread.count}">${cards}</div>${readingError?`<p class="auth-error" role="alert">${esc(readingError)}</p>`:''}<div class="center-actions">${btn('Ler e guardar minha tiragem '+icon('arrow'),'finish-draw')}</div>`,'read');return shell(`<a href="#read" class="text-link back-link">${icon('back')} Tiragens</a>${heading('UM ENCONTRO, NO SEU TEMPO','Revelando sua leitura.','As cartas restantes estão sendo organizadas.')}<div class="reveal-grid count-${Math.max(1,draw.revealed.length)}">${cards}</div>${readingError?`<p class="auth-error" role="alert">${esc(readingError)}</p><div class="center-actions">${btn('Continuar leitura '+icon('arrow'),'retry-reading')}</div>`:''}`,'read');};
 app.addEventListener('click',e=>{const button=e.target.closest('[data-action="retry-reading"]');if(!button)return;e.preventDefault();e.stopImmediatePropagation();void startServerReading();},true);
 app.addEventListener('submit',e=>{if(e.target.id!=='draw-form'||(supabaseConfigured&&authSession))return;e.preventDefault();e.stopImmediatePropagation();const data=new FormData(e.target);draw.question=String(data.get('question')||'').trim();draw.cards=drawCards(mvpCards,allSpreads.find(spread=>spread.id===draw.spread).count).map(card=>card.id);draw.orientations=drawOrientations(draw.cards.length);draw.revealed=draw.cards.map((_,index)=>index);savePending();render();window.scrollTo(0,0);},true);
+
+// A written question explicitly requests a private, card grounded AI synthesis when the reading is saved.
+const readingInterpretationPolls=new Set();
+function readingInterpretationMarkup(reading){
+  if(!reading.remoteSessionId)return '';
+  const status=reading.interpretationStatus||'not_requested';
+  if(status==='not_requested')return '';
+  if(status==='completed'&&reading.interpretation){const result=reading.interpretation;return `<section class="reading-interpretation"><p class="eyebrow">${reading.question?'SÍNTESE PARA SUA PERGUNTA':'LEITURA EM DIÁLOGO COM SEU DIÁRIO'}</p><h2>${reading.question?'O que as cartas conversam com o que você trouxe':'O que aparece no encontro entre suas cartas e registros'}</h2><p class="serif-text">${esc(result.summary||'')}</p>${result.connections?.length?`<div class="journey-block">${result.connections.map(item=>`<p>${esc(item)}</p>`).join('')}</div>`:''}<div class="reflection"><span class="eyebrow">PARA CONTINUAR</span><h3>${esc(result.reflection_question||'')}</h3></div><p class="practice">${icon('leaf')} ${esc(result.practice||'')}</p>${result.limitations?`<p class="quiet-note">${esc(result.limitations)}</p>`:''}</section>`;}
+  if(status==='failed')return `<section class="reading-interpretation"><p class="eyebrow">SÍNTESE DA LEITURA</p><p>Não foi possível preparar a síntese agora. Os significados das cartas continuam disponíveis abaixo.</p></section>`;
+  return `<section class="reading-interpretation" aria-live="polite"><p class="eyebrow">SÍNTESE DA LEITURA</p><h2>${reading.question?'Relacionando sua pergunta às cartas.':'Relacionando suas reflexões às cartas.'}</h2><p>A síntese está sendo preparada. Você pode continuar lendo os significados enquanto isso.</p><span class="loading-orbit">✦</span></section>`;
+}
+async function pollReadingInterpretation(reading){
+  const sessionId=reading?.remoteSessionId;
+  if(!sessionId||readingInterpretationPolls.has(sessionId)||!authSession)return;
+  readingInterpretationPolls.add(sessionId);
+  try{
+    for(let attempt=0;attempt<30;attempt++){
+      await new Promise(resolve=>setTimeout(resolve,3000));
+      const {data,error}=await getReadingSession(sessionId);
+      if(error)break;
+      const row=firstRow(data);
+      if(!row)break;
+      const current=state.readings.find(item=>item.remoteSessionId===sessionId);
+      if(!current)break;
+      current.interpretationStatus=row.interpretation_status||'not_requested';
+      current.interpretation=row.interpretation||null;
+      commit();
+      if(route()===`reading/${current.id}`)render();
+      if(!['pending','processing'].includes(current.interpretationStatus))break;
+    }
+  }finally{readingInterpretationPolls.delete(sessionId);}
+}
+const readingPageBeforeAiInterpretation=readingPage;
+readingPage=function(id){
+  let html=readingPageBeforeAiInterpretation(id);
+  const reading=state.readings.find(item=>item.id===id);
+  if(!reading?.remoteSessionId)return html;
+  if(['pending','processing'].includes(reading.interpretationStatus))void pollReadingInterpretation(reading);
+  return html.replace('<section class="note-panel">',`${readingInterpretationMarkup(reading)}<section class="note-panel">`);
+};
+const drawPageBeforeAiDisclosure=drawPage;
+drawPage=function(){
+  let html=drawPageBeforeAiDisclosure();
+  const disclosure=state.aiConsent.granted&&state.aiConsent.includeDiary
+    ? 'Ao guardar esta tiragem, a IA pode relacionar as cartas às reflexões e intuições que você autorizou no Diário. Se escrever uma pergunta, ela também orientará a síntese. A IA não prevê acontecimentos.'
+    : 'Se escrever uma pergunta, ela será enviada à IA para criar uma síntese com base nas cartas e nas posições. Sem pergunta e sem autorização para usar reflexões, você verá os significados editoriais das cartas. A IA não prevê acontecimentos.';
+  html=html.replace(/Quando você guardar a tiragem, sua pergunta será enviada à IA para criar uma síntese com base nas cartas e nas posições\. A IA não prevê acontecimentos\./,disclosure);
+  return html;
+};
+const saveDrawBeforeAiContext=saveDraw;
+saveDraw=async function(){
+  await saveDrawBeforeAiContext();
+  const readingId=draw?.saved;
+  const reading=state.readings.find(item=>item.id===readingId);
+  if(!reading?.remoteSessionId||!authSession)return;
+  try{
+    const {data,error}=await getReadingSession(reading.remoteSessionId);
+    if(error)throw error;
+    const row=firstRow(data);
+    if(!row)return;
+    reading.interpretationStatus=row.interpretation_status||'not_requested';
+    reading.interpretation=row.interpretation||null;
+    commit();
+    if(route()===`reading/${reading.id}`)render();
+    if(['pending','processing'].includes(reading.interpretationStatus))void pollReadingInterpretation(reading);
+  }catch{}
+};
+const addAiConsentPanelBeforeReadingContext=addAiConsentPanel;
+addAiConsentPanel=function(){
+  addAiConsentPanelBeforeReadingContext();
+  const panel=document.querySelector('#ai-consent-panel');
+  const description=panel?.querySelector(':scope > p:not(.eyebrow)');
+  if(description)description.textContent='A Jornada e as interpretações das suas tiragens podem relacionar as cartas às reflexões autorizadas no seu Diário. Você escolhe quais fontes incluir; a IA não prevê acontecimentos nem substitui sua autonomia.';
+  const diaryOption=panel?.querySelector('input[name="includeDiary"]')?.closest('label')?.querySelector('small');
+  if(diaryOption)diaryOption.textContent='Autoriza o uso das suas reflexões e intuições também nas sínteses de tiragens sem pergunta.';
+};
+addAiConsentPanel();

@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { OpenAIJourneyProvider } from './openai-journey.js';
 import { OpenAIJourneyReportProvider } from './openai-journey-report.js';
+import { OpenAIReadingInterpretationProvider, processReadingInterpretation } from './reading-interpretation.js';
 import { processJourneyQuestion } from './journey-worker.js';
 import { processJourneyReport } from './journey-report-worker.js';
 import { SupabaseWorkerRepository } from './supabase-worker.js';
@@ -8,7 +9,7 @@ import { SupabaseWorkerRepository } from './supabase-worker.js';
 const pollIntervalMs = Number(process.env.WORKER_POLL_INTERVAL_MS || 5000);
 const once = process.argv.includes('--once');
 
-export async function runWorkerOnce({ repository = new SupabaseWorkerRepository(), provider = new OpenAIJourneyProvider(), reportProvider = new OpenAIJourneyReportProvider() } = {}) {
+export async function runWorkerOnce({ repository = new SupabaseWorkerRepository(), provider = new OpenAIJourneyProvider(), reportProvider = new OpenAIJourneyReportProvider(), readingProvider = new OpenAIReadingInterpretationProvider() } = {}) {
   if (repository.claimAccountDeleteJob) {
     const deletionJob = await repository.claimAccountDeleteJob();
     if (deletionJob) {
@@ -62,6 +63,34 @@ export async function runWorkerOnce({ repository = new SupabaseWorkerRepository(
           errorCode: error.code || 'report_worker_failed'
         });
         return { status: 'failed', reportId: reportJob.report_id, errorCode: error.code || 'report_worker_failed' };
+      }
+    }
+  }
+
+  if (repository.claimReadingInterpretationJob) {
+    const readingJob = await repository.claimReadingInterpretationJob();
+    if (readingJob) {
+      try {
+        const context = await repository.loadReadingInterpretationContext(readingJob.reading_id);
+        const result = await processReadingInterpretation({
+          ...context,
+          provider: readingProvider,
+          save: (payload) => repository.finishReadingInterpretationJob({
+            jobId: readingJob.job_id,
+            executionToken: readingJob.execution_token,
+            status: payload.status,
+            interpretation: payload.interpretation
+          })
+        });
+        return { status: result.status, readingId: readingJob.reading_id };
+      } catch (error) {
+        await repository.finishReadingInterpretationJob({
+          jobId: readingJob.job_id,
+          executionToken: readingJob.execution_token,
+          status: 'failed',
+          errorCode: error.code || 'reading_interpretation_failed'
+        });
+        return { status: 'failed', readingId: readingJob.reading_id, errorCode: error.code || 'reading_interpretation_failed' };
       }
     }
   }

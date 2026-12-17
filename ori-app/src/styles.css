@@ -1241,6 +1241,28 @@ main#main {
 .reading-text>p {
   font-size:15px
 }
+.reading-interpretation {
+  padding:30px;
+  margin-top:35px;
+  border:1px solid var(--line);
+  border-left:3px solid var(--gold);
+  background:var(--white);
+  border-radius:5px
+}
+.reading-interpretation h2 {
+  font-family:var(--serif);
+  font-size:30px;
+  font-weight:400;
+  margin:10px 0 16px
+}
+.reading-interpretation .serif-text {
+  font-family:var(--serif);
+  font-size:20px;
+  line-height:1.6
+}
+.reading-interpretation .journey-block {
+  margin:20px 0
+}
 .reflection {
   border-left:2px solid var(--gold-light);
   padding:10px 22px;
