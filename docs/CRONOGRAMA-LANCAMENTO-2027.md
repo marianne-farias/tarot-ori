@@ -56,6 +56,8 @@ Entregas públicas:
 - Diário;
 - aviso de que a análise será liberada em 26/12.
 
+Durante esta etapa, a navegação pública fica limitada à Jornada e ao Diário (além do Perfil da conta). As tiragens gerais, a Biblioteca e a Jornada com IA permanecem indisponíveis até serem liberadas nas fases correspondentes. Links diretos para essas áreas retornam à entrada da campanha. A Carta do Dia e os registros continuam salvos no histórico permanente da pessoa.
+
 ### 26 a 29/12 — análise da Jornada
 
 - Liberar a análise com base nos registros elegíveis.

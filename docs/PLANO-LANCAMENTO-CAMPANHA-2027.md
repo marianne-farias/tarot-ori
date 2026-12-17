@@ -221,6 +221,8 @@ Nenhum erro P0 aberto nos fluxos de cadastro, carta do dia, Diário, tiragem, Jo
 7. Criar mensagens internas de retorno diário.
 8. Criar estado “análise liberada em 26/12”.
 
+Nesta fase, a experiência pública deve liberar somente a Jornada, a Carta do Dia e o Diário (com Perfil e acesso à conta). Tiragens gerais, Biblioteca, Histórico geral e Jornada com IA ficam fora da navegação e não podem ser abertas por link direto. A leitura diária vinculada à campanha e seus registros permanecem acessíveis.
+
 ### Depende de publicação
 
 1. Receber usuários reais.
