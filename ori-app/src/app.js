@@ -717,6 +717,11 @@ let journeyPromptDraft='';
 const journeySelectedSourceIds=new Set();
 function readableJourneyAdmissionError(error){
   const message=String(error?.message||error?.details||error?.code||'');
+  if(appBasePath()==='/trinca'){
+    const code=String(error?.code||'');
+    const detail=String(error?.message||error?.details||'Falha sem mensagem do servidor.').replace(/\s+/g,' ').slice(0,140);
+    return `Falha técnica da Jornada${code?` (${code})`:''}: ${detail}`;
+  }
   if(message.includes('entitlement_required')||message.includes('P0010'))return 'As leituras da Jornada fazem parte do Ori+. Consulte os planos no seu Perfil para continuar.';
   if(message.includes('consent_required')||message.includes('P0004'))return 'Ative a autorização da Jornada no Perfil para continuar.';
   if(message.includes('quota_reserved')||message.includes('P0006'))return 'Você já iniciou uma leitura da Jornada hoje. Aguarde a resposta ou volte a ela depois.';
