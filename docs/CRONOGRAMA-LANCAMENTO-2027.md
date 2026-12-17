@@ -29,6 +29,10 @@ O acesso interno continua em `/trinca` com senha da Trinca em todos os modos.
   - `/trinca?campaign-preview=closing`
   - `/trinca?campaign-preview=retention`
 - Validar login, Carta do Dia, Diário, tiragem de encerramento e persistência.
+- Preparar e revisar o e-mail único de convite da lista de espera, com link para `https://tarotori.trincastudio.com/campaign`.
+- O convite será enviado em 20/12 aos leads que aceitaram receber comunicações. O cadastro na campanha continua exigindo entrar ou criar uma conta; o lead da lista não vira conta automaticamente.
+- Fazer o disparo manual somente depois de confirmar no domínio público que a entrada da campanha abriu e o login está funcionando. A tela interna de envio é `/internal/campaign-invite`, acessível após o login interno da Trinca em `/trinca`.
+- Aplicar a migration `202612170002_campaign_invite_delivery.sql` antes de usar a tela de envio. O painel permite prévia sem disparo e envia lotes de 10; cada lead tem registro único de entrega.
 - A prévia usa a campanha técnica `jornada-2027-preview`, separada da campanha pública. Ela usa Supabase, salva a participação, as cartas e as reflexões de verdade e pode gerar a análise pelo mesmo worker/OpenAI. Os dados de teste ficam vinculados à conta e continuam acessíveis no Tarot Ori; o relatório da prévia não contamina a campanha pública `jornada-2027`.
 - Para testar a análise com IA, é preciso ter o consentimento da Jornada e pelo menos três fontes salvas em dois dias diferentes. A migration `202612130003_campaign_preview.sql` deixa a prévia ativa e gratuita para a Trinca.
 
@@ -55,6 +59,8 @@ Entregas públicas:
 - Carta do Dia;
 - Diário;
 - aviso de que a análise será liberada em 26/12.
+
+Quem entrar depois do dia 20 começa no dia em que chegou. As cartas dos dias anteriores não são sorteadas depois, e a etapa de ativação termina para todas as pessoas em 25/12.
 
 Durante esta etapa, a navegação pública fica limitada à Jornada e ao Diário (além do Perfil da conta). As tiragens gerais, a Biblioteca e a Jornada com IA permanecem indisponíveis até serem liberadas nas fases correspondentes. Links diretos para essas áreas retornam à entrada da campanha. A Carta do Dia e os registros continuam salvos no histórico permanente da pessoa.
 
@@ -110,6 +116,12 @@ No modo de prévia:
 - os testes não devem ser usados como dados oficiais de lançamento.
 
 O teste de produção da IA, do worker e dos pagamentos deve ser feito separadamente, com as variáveis e credenciais de produção, somente depois que a campanha estiver ativa.
+
+## Convite da lista de espera
+
+O serviço principal já envia um e-mail automático de confirmação quando alguém se cadastra. Ainda falta implementar o envio único do convite de lançamento. Esse disparo deve usar os leads consentidos de `public.waitlist_leads`, apontar para `/campaign` e registrar o resultado por lead para evitar envios duplicados. O convite não deve criar contas: cada pessoa entra ou cria sua conta no Tarot Ori ao abrir o link.
+
+> **Atualização de 17/12:** a tela interna e o envio em lotes foram preparados no código. Ainda é necessário aplicar a migration `202612170002_campaign_invite_delivery.sql` e publicar o serviço antes de usar o painel. O disparo continua manual e condicionado à confirmação do site público.
 
 ## Checklist de troca
 

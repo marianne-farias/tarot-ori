@@ -119,6 +119,16 @@ As regras de liberação devem ser validadas no servidor:
 - de 01 a 07/01: retenção;
 - depois de 07/01: campanha encerrada e conteúdo arquivado.
 
+### 3.4 Entrada durante a campanha
+
+A pessoa pode entrar em qualquer dia enquanto a campanha estiver ativa e dentro da janela configurada. As datas das etapas continuam sendo as mesmas para todo mundo; a jornada não reinicia nem se estende para cada participante.
+
+- A Carta do Dia só pode ser sorteada para a data atual e uma vez por dia.
+- Dias anteriores à entrada não geram tiragens retroativas.
+- A análise e as demais etapas são liberadas nas datas gerais da campanha, mesmo para quem entrou depois.
+- A linha do tempo individual começa com os registros que a pessoa realmente guardou e não cria itens para dias perdidos.
+- A campanha encerra para todos na mesma data configurada; os dados salvos continuam no Tarot Ori original.
+
 ## 4. Plano por fase
 
 ## Fase 1 — Preparação técnica

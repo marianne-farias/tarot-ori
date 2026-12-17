@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Convite da Jornada · Tarot Ori</title>
+    <style>
+      :root{color-scheme:light;--ink:#51483e;--muted:#786d61;--line:#ddcfb8;--accent:#a96843;--paper:#fffdf8;--cream:#f5f0e6}
+      *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.55 Arial,sans-serif}
+      main{width:min(100% - 32px,760px);margin:48px auto;padding:32px;background:var(--paper);border:1px solid var(--line);border-radius:16px}
+      .eyebrow{color:var(--accent);font-size:12px;letter-spacing:.18em;text-transform:uppercase}h1,h2{font-family:Georgia,'Times New Roman',serif;font-weight:400}h1{font-size:clamp(32px,6vw,48px);line-height:1.1;margin:8px 0 16px}p{color:var(--muted)}
+      .status{padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:#f8f2e8}.status[data-live="true"]{border-color:#8ba786}.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:22px 0}.stat{padding:14px;border:1px solid var(--line);border-radius:10px;text-align:center}.stat strong{display:block;font-size:24px;color:var(--ink)}.stat span{font-size:12px;color:var(--muted)}
+      .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}button{border:1px solid var(--line);border-radius:30px;padding:13px 20px;background:transparent;color:var(--ink);font-size:15px;cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);color:white}button:disabled{opacity:.48;cursor:not-allowed}.message{min-height:26px;margin-top:16px;font-size:14px}.note{padding-top:16px;border-top:1px solid var(--line);font-size:13px}
+      @media(max-width:600px){main{margin:16px auto;padding:22px 18px}.stats{grid-template-columns:repeat(2,1fr)}.stat:last-child{grid-column:1/-1}.actions{flex-direction:column}button{width:100%}}
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Acesso interno · Trinca Studio</p>
+      <h1>Convite da Jornada 2027</h1>
+      <p>Confira a lista e o estado público da campanha antes de enviar. Abrir esta página ou atualizar a prévia não envia e-mails.</p>
+      <div class="status" id="campaign-status" role="status">Carregando estado da campanha…</div>
+      <div class="stats" aria-live="polite">
+        <div class="stat"><strong id="eligible">—</strong><span>leads elegíveis</span></div>
+        <div class="stat"><strong id="pending">—</strong><span>pendentes</span></div>
+        <div class="stat"><strong id="sent">—</strong><span>enviados</span></div>
+        <div class="stat"><strong id="failed">—</strong><span>falhas</span></div>
+        <div class="stat"><strong id="uncertain">—</strong><span>em verificação</span></div>
+      </div>
+      <div class="actions">
+        <button id="refresh">Atualizar prévia</button>
+        <button class="primary" id="send" disabled>Enviar próximos 10 convites</button>
+      </div>
+      <p class="message" id="message" role="status" aria-live="polite"></p>
+      <p class="note">O envio só é liberado quando o site está em modo campanha e a campanha está ativa. Cada lead recebe no máximo um convite. Falhas ou resultados incertos ficam separados e não são reenviados automaticamente; confira-os antes de qualquer nova tentativa.</p>
+    </main>
+    <script>
+      const statusBox=document.querySelector('#campaign-status');
+      const message=document.querySelector('#message');
+      const sendButton=document.querySelector('#send');
+      let busy=false;
+      function number(value){return Number(value||0).toLocaleString('pt-BR')}
+      function showStats(stats={}){for(const key of ['eligible','pending','sent','failed','uncertain'])document.querySelector(`#${key}`).textContent=number(stats[key]);}
+      async function request(action){
+        if(busy)return;
+        busy=true;sendButton.disabled=true;document.querySelector('#refresh').disabled=true;message.textContent=action==='send'?'Enviando um lote pequeno…':'Consultando a lista…';
+        try{
+          const response=await fetch('/api/internal/campaign-invite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});
+          const result=await response.json();
+          if(!response.ok||!result.ok){if(result.stats)showStats(result.stats);throw Error(result.code||'Não foi possível concluir a solicitação.');}
+          const stats=result.stats||{};showStats(stats);
+          statusBox.dataset.live=String(Boolean(result.campaignLive));
+          statusBox.textContent=result.campaignLive?'Campanha pública e ativa. O envio manual está liberado.':'Campanha ainda não está pública e ativa. A prévia não enviou e-mails.';
+          if(result.batch)message.textContent=`Lote processado: ${number(result.batch.sentNow)} enviados, ${number(result.batch.failedNow)} falhas e ${number(result.batch.uncertainNow)} resultados para verificar.`;
+          else message.textContent='Prévia atualizada. Nenhum e-mail foi enviado.';
+          sendButton.disabled=!result.campaignLive||Number(stats.pending||0)===0||Number(stats.uncertain||0)>0;
+        }catch(error){message.textContent=error.message||'Não foi possível concluir a solicitação.';}
+        finally{busy=false;document.querySelector('#refresh').disabled=false;}
+      }
+      document.querySelector('#refresh').addEventListener('click',()=>request('preview'));
+      sendButton.addEventListener('click',()=>{if(window.confirm('Enviar até 10 e-mails para pessoas que se cadastraram na lista de espera?'))request('send')});
+      request('preview');
+    </script>
+  </body>
+</html>

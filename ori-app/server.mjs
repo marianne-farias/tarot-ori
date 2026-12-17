@@ -16,6 +16,7 @@ const supabaseServiceRoleKey = process.env.SUPABASE_SECRET_KEY?.trim() || proces
 const sheetsWebhookUrl = process.env.WAITLIST_GOOGLE_SHEETS_WEBHOOK_URL?.trim() || '';
 const resendApiKey = process.env.RESEND_API_KEY?.trim() || '';
 const resendFromEmail = process.env.RESEND_FROM_EMAIL?.trim() || '';
+const launchCampaignSlug = 'jornada-2027';
 const internalCookieName = 'tarot_ori_internal_access';
 const requestBuckets = new Map();
 const appRouteRoots = new Set(['splash','welcome','auth','listen','home','read','draw','reading','library','card','journal','history','campaign','journey','profile','about','billing']);
@@ -215,6 +216,89 @@ async function saveWaitlistLead(lead) {
   return true;
 }
 
+async function supabaseAdmin(pathname, options = {}) {
+  if (!supabaseUrl || !supabaseServiceRoleKey) throw Error('supabase_not_configured');
+  const response = await fetch(`${supabaseUrl}/rest/v1/${pathname}`, {
+    ...options,
+    headers: {
+      apikey: supabaseServiceRoleKey,
+      Authorization: `Bearer ${supabaseServiceRoleKey}`,
+      'Content-Type': 'application/json',
+      ...options.headers
+    }
+  });
+  const body = await response.text();
+  if (!response.ok) throw Error(`supabase_${response.status}`);
+  return body ? JSON.parse(body) : null;
+}
+
+async function campaignInviteStats() {
+  const rows = await supabaseAdmin('rpc/prepare_campaign_invites', {
+    method: 'POST', body: JSON.stringify({p_campaign_slug: launchCampaignSlug})
+  });
+  return Array.isArray(rows) ? rows[0] : rows;
+}
+
+async function publicCampaignIsLive() {
+  if (publicSiteMode !== 'campaign') return false;
+  const rows = await supabaseAdmin(`campaigns?slug=eq.${encodeURIComponent(launchCampaignSlug)}&select=status,starts_at,ends_at`, {method: 'GET'});
+  const campaign = rows?.[0];
+  const now = Date.now();
+  return Boolean(campaign?.status === 'active' && Date.parse(campaign.starts_at) <= now && now < Date.parse(campaign.ends_at));
+}
+
+function campaignInviteEmail(lead) {
+  const name = escapeHtml(lead.name);
+  const url = 'https://tarotori.trincastudio.com/campaign';
+  return {
+    subject: 'A Jornada 2027 do Tarot Ori começa hoje',
+    text: `Oi, ${lead.name}.\n\nA Jornada 2027 do Tarot Ori está aberta. Você pode entrar a partir de hoje e seguir no seu ritmo, até o encerramento das etapas. Os dias anteriores à sua entrada não geram tiragens retroativas.\n\nAcesse: ${url}\n\nEntre ou crie sua conta para guardar suas cartas e reflexões.\n\nEquipe Tarot Ori\nA sabedoria que te habita.\n\nVocê recebeu este convite porque se cadastrou na lista de espera do Tarot Ori.`,
+    html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f5f0e6;color:#5b5146;font-family:Arial,sans-serif"><div style="max-width:620px;margin:0 auto;padding:36px 22px"><div style="background:#fffdf8;border:1px solid #ddcfb8;padding:42px 34px"><p style="margin:0 0 28px;color:#b27a42;letter-spacing:.24em;font-size:12px;text-transform:uppercase">TAROT ORI</p><p style="color:#b27a42;font-size:12px;letter-spacing:.18em;text-transform:uppercase">Sua jornada começa agora</p><h1 style="margin:0 0 24px;color:#50463c;font-family:Georgia,serif;font-size:32px;font-weight:400;line-height:1.2">A Jornada 2027 está aberta.</h1><p style="font-size:17px;line-height:1.7">Oi, ${name}. Que bom ter você por aqui.</p><p style="font-size:16px;line-height:1.75">Você pode entrar a partir de hoje e seguir no seu ritmo, até o encerramento das etapas. Os dias anteriores à sua entrada não geram tiragens retroativas.</p><p style="margin:30px 0"><a href="${url}" style="display:inline-block;padding:15px 26px;border-radius:32px;background:#a96843;color:#fff;text-decoration:none">Entrar na Jornada 2027</a></p><p style="font-size:15px;line-height:1.7">Entre ou crie sua conta para guardar suas cartas e reflexões.</p><p style="margin-top:32px;font-size:15px;line-height:1.7">Equipe Tarot Ori<br><em>A sabedoria que te habita.</em></p></div><p style="padding:20px 8px 0;color:#8b7d6b;text-align:center;font-size:12px">Você recebeu este convite porque se cadastrou na lista de espera do Tarot Ori.<br>© 2026 Tarot Ori. Todos os direitos reservados.</p></div></body></html>`
+  };
+}
+
+async function sendCampaignInviteBatch(limit = 10) {
+  if (!resendApiKey || !resendFromEmail) throw Error('resend_not_configured');
+  const claimed = await supabaseAdmin('rpc/claim_campaign_invite_batch', {
+    method: 'POST', body: JSON.stringify({p_campaign_slug: launchCampaignSlug, p_limit: limit})
+  });
+  const outcomes = [];
+  for (const lead of claimed || []) {
+    let status = 'unknown', providerId = null, errorCode = null;
+    try {
+      const email = campaignInviteEmail(lead);
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {Authorization: `Bearer ${resendApiKey}`, 'Content-Type': 'application/json'},
+        body: JSON.stringify({from: resendFromEmail, to: [lead.email], subject: email.subject, html: email.html, text: email.text})
+      });
+      const responseBody = await response.json().catch(() => ({}));
+      if (response.ok) { status = 'sent'; providerId = responseBody.id || null; }
+      else if (response.status >= 500) { status = 'unknown'; errorCode = `resend_http_${response.status}_unknown`; }
+      else { status = 'failed'; errorCode = `resend_http_${response.status}`; }
+    } catch (error) {
+      // A network failure can happen after provider acceptance; do not retry automatically.
+      status = 'unknown';
+      errorCode = error?.name === 'AbortError' ? 'resend_timeout_unknown' : 'resend_network_unknown';
+    }
+    try {
+      await supabaseAdmin('rpc/finish_campaign_invite', {
+        method: 'POST', body: JSON.stringify({p_delivery_id: lead.delivery_id, p_status: status, p_provider_id: providerId, p_error_code: errorCode})
+      });
+    } catch (error) {
+      console.error('[campaign-invite] Delivery state update failed:', error?.message || 'database_error');
+      status = 'unknown';
+    }
+    outcomes.push(status);
+  }
+  return {processed: outcomes.length, sentNow: outcomes.filter(status => status === 'sent').length, failedNow: outcomes.filter(status => status === 'failed').length, uncertainNow: outcomes.filter(status => status === 'unknown').length};
+}
+
+function sameOriginRequest(req) {
+  try { return Boolean(req.headers.origin && new URL(req.headers.origin).host === req.headers.host); }
+  catch { return false; }
+}
+
 http
   .createServer(async (req, res) => {
     try {
@@ -245,6 +329,34 @@ http
       if (pathname === '/internal-logout') {
         send(res, 303, '', {Location: '/', 'Set-Cookie': `${internalCookieName}=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0`});
         return;
+      }
+      if (pathname === '/internal/campaign-invite' && req.method === 'GET') {
+        if (!hasInternalAccess(req)) return renderInternalAccess(res);
+        const body = await readFile(path.resolve(root, 'campaign-invite.html'));
+        return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
+      }
+      if (pathname === '/api/internal/campaign-invite' && req.method === 'POST') {
+        if (!hasInternalAccess(req) || !sameOriginRequest(req)) return sendJson(res, 403, {ok: false, code: 'internal_access_required'});
+        const raw = await readBody(req);
+        const body = JSON.parse(raw || '{}');
+        try {
+          if (body.action === 'preview') {
+            const stats = await campaignInviteStats();
+            return sendJson(res, 200, {ok: true, campaignLive: await publicCampaignIsLive(), stats});
+          }
+          if (body.action === 'send') {
+            if (!(await publicCampaignIsLive())) return sendJson(res, 409, {ok: false, code: 'campaign_not_public_and_active'});
+            const before = await campaignInviteStats();
+            if (Number(before?.uncertain || 0) > 0) return sendJson(res, 409, {ok: false, code: 'campaign_invite_delivery_requires_review', stats: before});
+            const batch = await sendCampaignInviteBatch(10);
+            const stats = await campaignInviteStats();
+            return sendJson(res, 200, {ok: true, campaignLive: true, batch, stats});
+          }
+          return sendJson(res, 400, {ok: false, code: 'invalid_action'});
+        } catch (error) {
+          console.error('[campaign-invite] Request failed:', error?.message || 'request_failed');
+          return sendJson(res, 503, {ok: false, code: error?.message || 'campaign_invite_unavailable'});
+        }
       }
       if (pathname === '/api/waitlist' && req.method === 'POST') {
         if (!withinRateLimit(req)) return sendJson(res, 429, {ok: false, code: 'rate_limited'});

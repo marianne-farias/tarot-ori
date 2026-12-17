@@ -66,6 +66,14 @@ Depois de salvar o lead, o serviÃ§o envia pelo Resend o e-mail `Seu cadastro n
 
 Se o Resend estiver indisponÃ­vel, o cadastro continua salvo no Supabase e o erro fica apenas nos logs internos do serviÃ§o principal.
 
+## Convite da Jornada 2027
+
+O convite de lançamento é um disparo separado da confirmação automática. Depois de aplicar a migration `202612170002_campaign_invite_delivery.sql` e publicar o serviço web atualizado, a Trinca acessa `/internal/campaign-invite` após entrar em `/trinca`.
+
+O painel começa em modo de prévia, não envia ao abrir ou atualizar e libera o envio somente quando `PUBLIC_SITE_MODE=campaign` e a campanha `jornada-2027` está ativa no Supabase e dentro da janela de datas. No dia 20, primeiro confirme o acesso público a `/campaign` e o login; depois clique para enviar os lotes de 10. O banco registra cada entrega para impedir o envio duplicado. Resultados incertos não são reenviados automaticamente e precisam ser verificados antes de prosseguir.
+
+O e-mail leva ao endereço público `/campaign`. A pessoa entra ou cria uma conta no Tarot Ori; o cadastro da lista de espera não cria conta e não libera tiragens passadas.
+
 ## Google Sheets opcional
 
 A aplicação aceita uma URL de webhook em `WAITLIST_GOOGLE_SHEETS_WEBHOOK_URL`. Depois que o lead é salvo no Supabase, o servidor envia uma cópia para esse webhook. Se o Sheets estiver indisponível, o cadastro continua válido no Supabase e o erro aparece apenas nos logs internos.
