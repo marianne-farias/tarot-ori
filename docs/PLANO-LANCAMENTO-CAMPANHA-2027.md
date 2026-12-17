@@ -82,7 +82,8 @@ Configuração prevista:
 slug: jornada-2027
 status: draft | active | ended
 starts_at: 2026-12-20
-analysis_at: 2026-12-26
+analysis_at: 2026-12-26 (etapa pública/intenção; não bloqueia a análise individual)
+entry_closes_at: 2027-01-01T00:00:00-03:00
 ends_at: 2027-01-07
 ```
 
@@ -113,8 +114,10 @@ Depois de 07/01:
 As regras de liberação devem ser validadas no servidor:
 
 - antes de 20/12: campanha em preparação;
-- de 20 a 25/12: registros e Carta do Momento;
-- em 26/12: análise liberada, conforme regra de dados mínimos;
+- de 20 a 31/12: entrada na campanha, Carta do Dia e Diário;
+- análise individual após três cartas; quem entra de 29 a 31/12 pode começar após tirar a Carta do Dia atual;
+- novas análises após 72 horas e somente com ao menos uma nova carta ou reflexão desde a anterior;
+- novas inscrições se encerram após 31/12; a partir de 01/01, novas análises seguem a oferta oficial do Ori+;
 - de 30 a 31/12: encerramento e pré-venda;
 - de 01 a 07/01: retenção;
 - depois de 07/01: campanha encerrada e conteúdo arquivado.
@@ -125,7 +128,7 @@ A pessoa pode entrar em qualquer dia enquanto a campanha estiver ativa e dentro 
 
 - A Carta do Dia só pode ser sorteada para a data atual e uma vez por dia.
 - Dias anteriores à entrada não geram tiragens retroativas.
-- A análise e as demais etapas são liberadas nas datas gerais da campanha, mesmo para quem entrou depois.
+- A análise segue a elegibilidade individual descrita acima, sem criar tiragens retroativas.
 - A linha do tempo individual começa com os registros que a pessoa realmente guardou e não cria itens para dias perdidos.
 - A campanha encerra para todos na mesma data configurada; os dados salvos continuam no Tarot Ori original.
 
@@ -143,7 +146,7 @@ A pessoa pode entrar em qualquer dia enquanto a campanha estiver ativa e dentro 
 3. Criar os campos de identificação da campanha.
 4. Criar rota isolada para a campanha.
 5. Criar Carta do Momento.
-6. Criar aviso sobre a liberação da análise em 26/12.
+6. Criar elegibilidade individual da análise da Jornada: três cartas; exceção para entradas a partir de 29/12 após a Carta do Dia atual; intervalo de 72 horas e novo registro para análises seguintes.
 7. Criar controle de fases e datas simuláveis para testes.
 8. Criar eventos de analytics no código.
 9. Criar testes de ativação, encerramento e retorno ao modo original.
@@ -229,7 +232,7 @@ Nenhum erro P0 aberto nos fluxos de cadastro, carta do dia, Diário, tiragem, Jo
 5. Criar contagem de dias.
 6. Criar captura de intenção inicial.
 7. Criar mensagens internas de retorno diário.
-8. Criar estado “análise liberada em 26/12”.
+8. Criar estado de progresso da Jornada e da disponibilidade da análise individual.
 
 Nesta fase, a experiência pública deve liberar somente a Jornada, a Carta do Dia e o Diário (com Perfil e acesso à conta). Tiragens gerais, Biblioteca, Histórico geral e Jornada com IA ficam fora da navegação e não podem ser abertas por link direto. A leitura diária vinculada à campanha e seus registros permanecem acessíveis.
 
@@ -243,7 +246,7 @@ Nesta fase, a experiência pública deve liberar somente a Jornada, a Carta do D
 
 ### Critério de saída
 
-Os usuários conseguem entrar, registrar experiências, salvar dados e entender claramente quando a análise será liberada.
+Os usuários conseguem entrar, registrar experiências, salvar dados e entender claramente o que falta para liberar ou atualizar sua análise.
 
 ## Fase 5 — Sua Jornada 2027
 
@@ -265,7 +268,7 @@ Os usuários conseguem entrar, registrar experiências, salvar dados e entender 
 
 ### Depende de publicação
 
-1. Liberar análise para usuários reais em 26/12.
+1. Liberar análise a cada pessoa conforme os critérios de cartas, entrada tardia e cadência.
 2. Processar dados reais pelo worker.
 3. Monitorar erros e tempo de geração.
 4. Ajustar prompts com segurança, sem alterar dados já publicados.
@@ -350,13 +353,12 @@ Não registrar conteúdo íntimo do Diário nos eventos. As métricas devem usar
 
 ## 6. Decisões de produto pendentes
 
-1. Confirmar a data de liberação da análise em 26/12.
-2. Definir a tiragem exata de encerramento.
-3. Definir o mínimo de dados para análise.
-4. Definir o formato da intenção para 2027.
-5. Definir se a análise será gratuita para todos os participantes.
-6. Definir o que fará parte da pré-venda.
-7. Definir gateway e preços.
+1. Definir a tiragem exata de encerramento.
+2. Definir o formato da intenção para 2027.
+3. Definir o que fará parte da pré-venda.
+4. Definir gateway e preços.
+
+As regras de análise por IA foram atualizadas no documento [Refatoração da Jornada IA da campanha 2027](./REFATORACAO-JORNADA-IA-CAMPANHA-2027.md).
 8. Definir se a análise arquivada poderá ser editada ou apenas revisitada.
 
 Recomendação: a análise arquivada deve ser somente revisitada, enquanto novos registros continuam pertencendo ao Diário normal.

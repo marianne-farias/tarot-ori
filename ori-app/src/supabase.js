@@ -139,7 +139,7 @@ export async function fetchAccount() {
   const [profileResult, listeningResult, diaryResult, consentResult] = await Promise.all([
     supabase.from('profiles').select('display_name,auto_save_readings,reduced_motion').eq('user_id', user.id).maybeSingle(),
     supabase.from('first_listening').select('status,questionnaire_version,answers,intention,started_at,completed_at').eq('user_id', user.id).maybeSingle(),
-    supabase.from('diary_entries').select('id,type,title,body,occurred_at,source_reading_id,source_question_id,campaign_slug,version,updated_at').eq('user_id', user.id).order('occurred_at', { ascending: false }).order('id', { ascending: false }),
+    supabase.from('diary_entries').select('id,type,title,body,occurred_at,source_reading_id,source_question_id,campaign_slug,version,created_at,updated_at').eq('user_id', user.id).order('occurred_at', { ascending: false }).order('id', { ascending: false }),
     supabase.from('consents').select('purpose,policy_version,scope,granted_at,revoked_at,updated_at').eq('user_id', user.id).eq('purpose', 'journey_ai').eq('policy_version', 'journey-ai-v1').maybeSingle()
   ]);
   if (profileResult.error) throw profileResult.error;
@@ -279,6 +279,14 @@ export async function getLatestJourneyReport(campaignSlug = null) {
   return query.maybeSingle();
 }
 
+export async function getCampaignJourneyReports(campaignSlug) {
+  const supabase = await getClient();
+  return supabase.from('journey_reports')
+    .select('id,status,report_type,window_start,window_end,campaign_slug,output,model_version,prompt_version,input_versions,token_usage,latency_ms,created_at,updated_at')
+    .eq('campaign_slug', campaignSlug)
+    .order('created_at', { ascending: false });
+}
+
 export async function createReadingSession(spreadId, intention = '') {
   const supabase = await getClient();
   return supabase.rpc('create_reading_session', {
@@ -312,6 +320,7 @@ export async function fetchSavedReadings(limit = 50) {
     readings.push({
       id: `remote-${session.id}`,
       date: session.created_at,
+      createdAt: session.created_at,
       localDay: session.local_day,
       spread: session.spread_id,
       question: session.intention || '',

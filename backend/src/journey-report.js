@@ -37,13 +37,16 @@ export function buildJourneyReportPrompt({ reportType = 'deep', windowStart, win
     consent
   });
   const evidence = buildJourneyEvidence(selected);
-  if (evidence.sourceCount < JOURNEY_REPORT_MIN_SOURCES || evidence.distinctDays < JOURNEY_REPORT_MIN_DAYS) {
-    return { status: 'insufficient_data', promptVersion: JOURNEY_REPORT_PROMPT_VERSION, evidence };
+  const minimumSources = reportType === 'campaign' ? 1 : JOURNEY_REPORT_MIN_SOURCES;
+  const minimumDays = reportType === 'campaign' ? 1 : JOURNEY_REPORT_MIN_DAYS;
+  const promptVersion = reportType === 'campaign' ? 'journey-report-campaign-v2' : JOURNEY_REPORT_PROMPT_VERSION;
+  if (evidence.sourceCount < minimumSources || evidence.distinctDays < minimumDays) {
+    return { status: 'insufficient_data', promptVersion, evidence };
   }
   const context = {
     report_type: reportType,
     deck_version: deckVersion,
-    scope_version: 'journey-scope-v1',
+    scope_version: reportType === 'campaign' ? 'journey-campaign-scope-v2' : 'journey-scope-v1',
     window_start: windowStart || null,
     window_end: windowEnd || null,
     evidence,
@@ -59,7 +62,7 @@ export function buildJourneyReportPrompt({ reportType = 'deep', windowStart, win
   };
   return {
     status: 'ready',
-    promptVersion: JOURNEY_REPORT_PROMPT_VERSION,
+    promptVersion,
     schema: journeyReportResponseSchema,
     context,
     system: `Voce escreve uma sintese editorial do Tarot Ori a partir do historico autorizado de uma pessoa.

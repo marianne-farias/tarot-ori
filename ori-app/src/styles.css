@@ -93,6 +93,14 @@
 .campaign-timeline-heading h2 { margin:8px 0; font:400 clamp(30px,4vw,44px)/1.1 var(--serif,Georgia,serif) }
 .campaign-timeline-heading>p:last-child,.campaign-timeline-note { color:var(--muted,#71665c) }
 .campaign-timeline-note { max-width:680px; margin:0 auto 24px; padding:14px 18px; border:1px solid var(--line,#d6c8b4); border-radius:10px; background:color-mix(in srgb,var(--white,#fcfaf6) 72%,transparent); font-size:14px; text-align:center }
+.campaign-analysis-gate { max-width:640px; margin:22px auto; padding:14px 18px; border:1px solid var(--line,#d6c8b4); border-radius:10px; color:var(--muted,#71665c); background:color-mix(in srgb,var(--white,#fcfaf6) 72%,transparent); text-align:center }
+.campaign-report-history { width:min(760px,calc(100% - 36px)); margin:42px auto 72px }
+.campaign-report-history>.eyebrow { text-align:center }
+.campaign-report-history>div { display:grid; gap:10px }
+.campaign-report-history button { display:grid; gap:6px; padding:16px 18px; border:1px solid var(--line,#d6c8b4); border-radius:10px; background:var(--white,#fcfaf6); color:var(--ink,#51483e); text-align:left; cursor:pointer }
+.campaign-report-history button.active { border-color:var(--accent,#a96642); box-shadow:0 0 0 1px var(--accent,#a96642) inset }
+.campaign-report-history button span:first-child { color:var(--accent,#a96642); font-size:11px; letter-spacing:.12em; text-transform:uppercase }
+.campaign-report-history button span:last-child { overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; font:400 18px/1.35 var(--serif,Georgia,serif) }
 .campaign-timeline-list { position:relative; display:grid; gap:22px }
 .campaign-timeline-list::before { content:""; position:absolute; top:10px; bottom:10px; left:94px; border-left:1px solid var(--line,#d6c8b4) }
 .campaign-timeline-day { position:relative; display:grid; grid-template-columns:78px 1fr; gap:34px; align-items:start }

@@ -34,7 +34,7 @@ O acesso interno continua em `/trinca` com senha da Trinca em todos os modos.
 - Fazer o disparo manual somente depois de confirmar no domínio público que a entrada da campanha abriu e o login está funcionando. A tela interna de envio é `/internal/campaign-invite`, acessível após o login interno da Trinca em `/trinca`.
 - Aplicar a migration `202612170002_campaign_invite_delivery.sql` antes de usar a tela de envio. O painel permite prévia sem disparo e envia lotes de 10; cada lead tem registro único de entrega.
 - A prévia usa a campanha técnica `jornada-2027-preview`, separada da campanha pública. Ela usa Supabase, salva a participação, as cartas e as reflexões de verdade e pode gerar a análise pelo mesmo worker/OpenAI. Os dados de teste ficam vinculados à conta e continuam acessíveis no Tarot Ori; o relatório da prévia não contamina a campanha pública `jornada-2027`.
-- Para testar a análise com IA, é preciso ter o consentimento da Jornada e pelo menos três fontes salvas em dois dias diferentes. A migration `202612130003_campaign_preview.sql` deixa a prévia ativa e gratuita para a Trinca.
+- Para analisar a Jornada com IA, a pessoa precisa autorizar o uso das cartas e registros. A análise inicial abre após três cartas; quem entra entre 29 e 31/12 precisa tirar a Carta do Dia atual. Depois de uma análise, a próxima pode ser solicitada após 72 horas e exige ao menos uma nova carta ou reflexão. A migration `202612130003_campaign_preview.sql` deixa a prévia ativa e gratuita para a Trinca.
 
 ### 20 a 25/12 — ativação
 
@@ -58,18 +58,21 @@ Entregas públicas:
 - Carta do Momento;
 - Carta do Dia;
 - Diário;
-- aviso de que a análise será liberada em 26/12.
+- acesso individual à análise após três cartas; para entradas a partir de 29/12, após tirar a Carta do Dia atual;
+- após cada análise, intervalo de 72 horas e ao menos uma nova carta ou reflexão para gerar outra.
 
 Quem entrar depois do dia 20 começa no dia em que chegou. As cartas dos dias anteriores não são sorteadas depois, e a etapa de ativação termina para todas as pessoas em 25/12.
 
 Durante esta etapa, a navegação pública fica limitada à Jornada e ao Diário (além do Perfil da conta). As tiragens gerais, a Biblioteca e a Jornada com IA permanecem indisponíveis até serem liberadas nas fases correspondentes. Links diretos para essas áreas retornam à entrada da campanha. A Carta do Dia e os registros continuam salvos no histórico permanente da pessoa.
 
-### 26 a 29/12 — análise da Jornada
+### 26 a 29/12 — análise da Jornada no ritmo de cada pessoa
 
-- Liberar a análise com base nos registros elegíveis.
+- Manter a análise disponível conforme a elegibilidade individual; não há uma data única de liberação.
+- Permitir novas análises com intervalo de 72 horas e material novo desde a análise anterior.
 - Manter a tiragem de encerramento bloqueada.
 - Permitir o registro da intenção para 2027.
-- Se não houver dados suficientes, mostrar uma mensagem clara sem inventar análise.
+- A primeira análise exige três cartas; pessoas que entram de 29 a 31/12 podem gerar a primeira análise depois de tirar a Carta do Dia atual.
+- Se não houver dados elegíveis, mostrar o que falta sem inventar análise.
 
 ### 30 e 31/12 — encerramento e pré-venda
 
@@ -77,12 +80,14 @@ Durante esta etapa, a navegação pública fica limitada à Jornada e ao Diário
 - Permitir revisitar a análise.
 - Apresentar a pré-venda e os planos do Ori+.
 - Registrar conversões e falhas de pagamento.
+- Encerrar novas inscrições na campanha ao final de 31/12.
 
 ### 01 a 07/01 — retenção
 
 - Remover a tiragem de encerramento da ação principal.
 - Manter análise, Diário e histórico acessíveis.
 - Apresentar a oferta oficial.
+- A partir de 01/01, novas análises seguem a oferta oficial do Ori+; relatórios anteriores continuam disponíveis.
 - Incentivar o retorno e a continuidade no Tarot Ori.
 
 ### A partir de 08/01 — Tarot Ori original
