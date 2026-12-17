@@ -17,11 +17,6 @@
       }(window, document,'script','https://connect.facebook.net/en_US/fbevents.js');
       fbq('init', '1509572511148531');
       fbq('track', 'PageView');
-      if (sessionStorage.getItem('tarot_ori_waitlist_success') === '1' && !sessionStorage.getItem('tarot_ori_lead_tracked')) {
-        fbq('track', 'Lead');
-        sessionStorage.setItem('tarot_ori_lead_tracked', '1');
-        sessionStorage.removeItem('tarot_ori_waitlist_success');
-      }
     </script>
     <!-- Google Tag Manager / Analytics -->
     <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-NHK3RVR7"></script>
@@ -29,10 +24,6 @@
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      if (sessionStorage.getItem('tarot_ori_lead_tracked') === '1' && !sessionStorage.getItem('tarot_ori_lead_analytics_tracked')) {
-        gtag('event', 'generate_lead', {method: 'waitlist'});
-        sessionStorage.setItem('tarot_ori_lead_analytics_tracked', '1');
-      }
     </script>
   </head>
   <body>

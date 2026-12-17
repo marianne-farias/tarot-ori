@@ -130,9 +130,8 @@ function normalizeLead(body) {
   const name = typeof body?.nome === 'string' ? body.nome.trim() : '';
   const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
   const phone = typeof body?.celular === 'string' ? body.celular.replace(/\D/g, '') : '';
-  const consent = body?.consent === true || body?.consent === 'true';
   const emailOk = /^\S+@[^@\s]+\.\w+$/.test(email);
-  return { name, email, phone, consent, emailOk };
+  return { name, email, phone, emailOk };
 }
 
 function escapeHtml(value = '') {
@@ -186,7 +185,7 @@ async function saveWaitlistLead(lead) {
       apikey: supabaseServiceRoleKey,
       Authorization: `Bearer ${supabaseServiceRoleKey}`,
       'Content-Type': 'application/json',
-      Prefer: 'resolution=merge-duplicates,return=minimal'
+      Prefer: 'resolution=ignore-duplicates,return=representation'
     },
     body: JSON.stringify({
       name: lead.name,
@@ -198,8 +197,11 @@ async function saveWaitlistLead(lead) {
   });
   if (!response.ok) {
     console.error('[waitlist] Supabase insert failed:', response.status, await response.text());
-    return false;
+    return null;
   }
+  const insertedRows = await response.json().catch(() => []);
+  const created = Array.isArray(insertedRows) && insertedRows.length > 0;
+  if (!created) return {created: false};
   if (sheetsWebhookUrl) {
     try {
       const sheetResponse = await fetch(sheetsWebhookUrl, {
@@ -213,7 +215,7 @@ async function saveWaitlistLead(lead) {
     }
   }
   await sendWaitlistConfirmation(lead);
-  return true;
+  return {created: true};
 }
 
 async function supabaseAdmin(pathname, options = {}) {
@@ -363,11 +365,11 @@ http
         const raw = await readBody(req);
         const body = JSON.parse(raw || '{}');
         const lead = normalizeLead(body);
-        if (body.website || !lead.name || lead.name.length > 120 || !lead.emailOk || lead.email.length > 254 || !/^\d{10,13}$/.test(lead.phone) || !lead.consent) {
+        if (body.website || !lead.name || lead.name.length > 120 || !lead.emailOk || lead.email.length > 254 || !/^\d{10,13}$/.test(lead.phone)) {
           return sendJson(res, 400, {ok: false, code: 'invalid_input'});
         }
         const saved = await saveWaitlistLead(lead);
-        return sendJson(res, saved ? 200 : 503, saved ? {ok: true} : {ok: false, code: 'waitlist_unavailable'});
+        return sendJson(res, saved ? 200 : 503, saved ? {ok: true, created: saved.created} : {ok: false, code: 'waitlist_unavailable'});
       }
       if (pathname === '/lista/sucesso' || pathname === '/lista/sucesso/') {
         const body = await readFile(path.resolve(root, 'capture-success.html'));

@@ -19,7 +19,6 @@ if (window.location.hash) {
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   const data = Object.fromEntries(new FormData(form));
-  data.consent = form.elements.consent.checked;
   status.textContent = 'Enviando…';
   submit.disabled = true;
   try {
@@ -30,7 +29,10 @@ form.addEventListener('submit', async (event) => {
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.ok) throw new Error(result.code || 'waitlist_failed');
-    sessionStorage.setItem('tarot_ori_waitlist_success', '1');
+    if (result.created === true) {
+      if (typeof window.fbq === 'function') window.fbq('track', 'Lead');
+      if (typeof window.gtag === 'function') window.gtag('event', 'generate_lead', {method: 'waitlist'});
+    }
     window.location.assign('/lista/sucesso');
   } catch (error) {
     status.textContent = error.message === 'invalid_input'

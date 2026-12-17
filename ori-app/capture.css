@@ -19,3 +19,4 @@
 .capture-success-card .capture-button{margin-top:4px}
 .capture-success-page .capture-footer{margin-top:auto}
 @media(max-width:800px){.capture-success-nav{padding:12px 7vw}.capture-success-card{width:min(100% - 32px,620px);padding:70px 8px 80px}.capture-success-card h1{font-size:clamp(48px,14vw,78px)}.capture-success-card>p:not(.capture-eyebrow){font-size:16px}.capture-success-card .capture-success-lead{font-size:20px}.capture-success-card .capture-button{width:100%}}
+.capture-optin-note{max-width:740px;margin:18px auto 0;font-size:12px;line-height:1.6;color:var(--text)}
