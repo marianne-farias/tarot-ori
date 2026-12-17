@@ -84,6 +84,11 @@
 .campaign-progress-ring { display:grid; place-items:center; width:64px; height:64px; border:1px solid var(--accent,#b06f45); border-radius:50%; color:var(--accent,#b06f45); font-size:15px }
 .campaign-tools { position:relative; z-index:1; display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:16px auto 0 }
 .campaign-timeline { max-width:920px; margin:0 auto; padding:24px 28px 72px }
+.campaign-preview-controls { margin:0 auto 36px; padding:16px 18px; border:1px dashed var(--accent,#a96642); border-radius:12px; background:color-mix(in srgb,var(--white,#fcfaf6) 70%,transparent); text-align:center }
+.campaign-preview-controls p { margin:0 auto 14px; max-width:720px; color:var(--muted,#71665c); font-size:13px }
+.campaign-preview-controls [role="group"] { display:flex; justify-content:center; flex-wrap:wrap; gap:8px }
+.campaign-preview-controls button { padding:8px 14px; border:1px solid var(--line,#d6c8b4); border-radius:24px; background:transparent; color:var(--ink,#51483e); cursor:pointer }
+.campaign-preview-controls button[aria-pressed="true"] { border-color:var(--accent,#a96642); background:var(--accent,#a96642); color:white }
 .campaign-timeline-heading { margin:0 0 28px; text-align:center }
 .campaign-timeline-heading h2 { margin:8px 0; font:400 clamp(30px,4vw,44px)/1.1 var(--serif,Georgia,serif) }
 .campaign-timeline-heading>p:last-child,.campaign-timeline-note { color:var(--muted,#71665c) }
