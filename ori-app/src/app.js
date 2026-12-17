@@ -670,3 +670,22 @@ addAiConsentPanel=function(){
   if(diaryOption)diaryOption.textContent='Autoriza o uso das suas reflexões e intuições também nas sínteses de tiragens sem pergunta.';
 };
 addAiConsentPanel();
+
+const journeySelectedSourceIds=new Set();
+function refreshJourneySourceControls(){
+  const form=app.querySelector('#journey-question-form');
+  if(!form){journeySelectedSourceIds.clear();return;}
+  const options=[...form.querySelectorAll('input[name="source"]')];
+  const available=new Set(options.map(option=>option.value));
+  journeySelectedSourceIds.forEach(id=>{if(!available.has(id))journeySelectedSourceIds.delete(id);});
+  options.forEach(option=>{option.checked=journeySelectedSourceIds.has(option.value);});
+  const selected=options.filter(option=>option.checked).length;
+  const counter=form.querySelector('.journey-source-header>span');
+  if(counter){counter.classList.add('journey-source-count');counter.setAttribute('aria-live','polite');const label=`${selected}/4 selecionados · até 4`;if(counter.textContent!==label)counter.textContent=label;}
+  options.forEach(option=>{option.disabled=selected>=4&&!option.checked;});
+}
+const journeySourceObserver=new MutationObserver(refreshJourneySourceControls);
+journeySourceObserver.observe(app,{childList:true,subtree:true});
+app.addEventListener('change',event=>{if(!event.target.matches('#journey-question-form input[name="source"]'))return;const form=event.target.form;form.querySelectorAll('input[name="source"]').forEach(option=>option.checked?journeySelectedSourceIds.add(option.value):journeySelectedSourceIds.delete(option.value));refreshJourneySourceControls();});
+document.addEventListener('submit',event=>{if(event.target.id!=='journey-question-form')return;event.target.querySelectorAll('input[name="source"]').forEach(option=>{option.checked=journeySelectedSourceIds.has(option.value);});},true);
+refreshJourneySourceControls();
