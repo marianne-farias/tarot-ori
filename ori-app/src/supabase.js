@@ -253,13 +253,15 @@ export async function admitJourneyQuestion(prompt, sourceIds = [], idempotencyKe
 
 export async function getJourneyQuestion(questionId) {
   const supabase = await getClient();
-  const [questionResult, savedResult] = await Promise.all([
+  const [questionResult, savedResult, sourceResult] = await Promise.all([
     supabase.from('journey_questions').select('id,status,prompt,answer,campaign_slug,created_at,completed_at').eq('id', questionId).maybeSingle(),
-    supabase.from('diary_entries').select('id').eq('source_question_id', questionId).eq('type', 'journey_answer').limit(1).maybeSingle()
+    supabase.from('diary_entries').select('id').eq('source_question_id', questionId).eq('type', 'journey_answer').limit(1).maybeSingle(),
+    supabase.from('journey_question_sources').select('source_id').eq('question_id', questionId)
   ]);
   if (questionResult.error) return questionResult;
   if (savedResult.error) return { data: questionResult.data, error: savedResult.error };
-  return { data: questionResult.data ? { ...questionResult.data, savedEntryId: savedResult.data?.id || null } : null, error: null };
+  if (sourceResult.error) return { data: questionResult.data, error: sourceResult.error };
+  return { data: questionResult.data ? { ...questionResult.data, savedEntryId: savedResult.data?.id || null, sourceIds: (sourceResult.data || []).map(source => source.source_id) } : null, error: null };
 }
 
 export async function getLatestJourneyQuotaReservation(localDay = null) {
