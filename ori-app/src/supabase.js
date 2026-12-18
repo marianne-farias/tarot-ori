@@ -262,6 +262,15 @@ export async function getJourneyQuestion(questionId) {
   return { data: questionResult.data ? { ...questionResult.data, savedEntryId: savedResult.data?.id || null } : null, error: null };
 }
 
+export async function getLatestJourneyQuotaReservation() {
+  const supabase = await getClient();
+  return supabase.from('journey_quota_reservations')
+    .select('question_id,status,local_day')
+    .order('local_day', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+}
+
 export async function requestJourneyReport(reportType = 'deep', campaignSlug = null) {
   const supabase = await getClient();
   return supabase.rpc('request_journey_report', { p_report_type: reportType, p_campaign_slug: campaignSlug || null });
