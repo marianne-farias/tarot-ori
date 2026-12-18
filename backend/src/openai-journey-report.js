@@ -1,4 +1,5 @@
 import { journeyReportResponseSchema, validateJourneyReport } from './journey-report.js';
+import { fetchOpenAIWithRetry } from './openai-retry.js';
 
 export const OPENAI_JOURNEY_REPORT_MODEL = process.env.OPENAI_JOURNEY_REPORT_MODEL || process.env.OPENAI_JOURNEY_MODEL || 'gpt-4o-mini';
 
@@ -19,7 +20,7 @@ export class OpenAIJourneyReportProvider {
   async generate(promptPackage) {
     if (!this.apiKey) throw providerError('provider_not_configured', 'OPENAI_API_KEY not configured.');
     const startedAt = Date.now();
-    const response = await this.fetchImpl(`${this.baseUrl}/responses`, {
+    const response = await fetchOpenAIWithRetry(this.fetchImpl, `${this.baseUrl}/responses`, {
       method: 'POST',
       headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
       body: JSON.stringify({

@@ -1,4 +1,5 @@
 import { journeyResponseSchema } from './journey-prompt.js';
+import { fetchOpenAIWithRetry } from './openai-retry.js';
 
 export const OPENAI_JOURNEY_MODEL = process.env.OPENAI_JOURNEY_MODEL || 'gpt-4o-mini';
 
@@ -42,7 +43,7 @@ export class OpenAIJourneyProvider {
     if (!this.model) throw providerError('provider_not_configured', 'OPENAI_JOURNEY_MODEL não configurado.');
     if (typeof this.fetchImpl !== 'function') throw providerError('provider_not_configured', 'fetch não está disponível no worker.');
 
-    const response = await this.fetchImpl(`${this.baseUrl}/responses`, {
+    const response = await fetchOpenAIWithRetry(this.fetchImpl, `${this.baseUrl}/responses`, {
       method: 'POST',
       headers: {
         authorization: `Bearer ${this.apiKey}`,

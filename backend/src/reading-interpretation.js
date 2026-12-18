@@ -1,3 +1,5 @@
+import { fetchOpenAIWithRetry } from './openai-retry.js';
+
 export const READING_INTERPRETATION_PROMPT_VERSION = 'reading-interpretation-v1';
 
 export const readingInterpretationSchema = {
@@ -48,7 +50,7 @@ export class OpenAIReadingInterpretationProvider {
 
   async generate(prompt) {
     if (!this.apiKey) throw Object.assign(new Error('OpenAI is not configured.'), { code: 'provider_not_configured' });
-    const response = await this.fetchImpl(`${this.baseUrl}/responses`, {
+    const response = await fetchOpenAIWithRetry(this.fetchImpl, `${this.baseUrl}/responses`, {
       method: 'POST',
       headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
       body: JSON.stringify({
