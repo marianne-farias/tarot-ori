@@ -1,4 +1,5 @@
 import { fetchOpenAIWithRetry } from './openai-retry.js';
+import { extractOpenAIResponseText } from './openai-response.js';
 
 export const READING_INTERPRETATION_PROMPT_VERSION = 'reading-interpretation-v1';
 
@@ -67,7 +68,7 @@ export class OpenAIReadingInterpretationProvider {
       throw Object.assign(new Error('OpenAI returned an incomplete interpretation.'), { code: 'incomplete_model_output' });
     }
     try {
-      const result = JSON.parse(payload?.output_text || '');
+      const result = JSON.parse(extractOpenAIResponseText(payload));
       if (typeof result.summary !== 'string' || !Array.isArray(result.connections) || typeof result.reflection_question !== 'string' || typeof result.practice !== 'string' || typeof result.limitations !== 'string') throw new Error('invalid_output');
       return result;
     } catch (error) {

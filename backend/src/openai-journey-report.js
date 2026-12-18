@@ -1,5 +1,6 @@
 import { journeyReportResponseSchema, validateJourneyReport } from './journey-report.js';
 import { fetchOpenAIWithRetry } from './openai-retry.js';
+import { extractOpenAIResponseText } from './openai-response.js';
 
 export const OPENAI_JOURNEY_REPORT_MODEL = process.env.OPENAI_JOURNEY_REPORT_MODEL || process.env.OPENAI_JOURNEY_MODEL || 'gpt-4o-mini';
 
@@ -35,9 +36,10 @@ export class OpenAIJourneyReportProvider {
     if (!response.ok) throw providerError('provider_unavailable', 'The Journey report provider did not respond correctly.', payload);
     if (payload?.status === 'incomplete' || payload?.incomplete_details) throw providerError('incomplete_model_output', 'The Journey report was incomplete.');
     if (payload?.output?.some((item) => item?.content?.some((part) => part?.type === 'refusal'))) throw providerError('model_refusal', 'The Journey report could not be completed.');
-    if (typeof payload?.output_text !== 'string' || !payload.output_text.trim()) throw providerError('invalid_model_output', 'The Journey report returned no structured content.');
+    const raw = extractOpenAIResponseText(payload);
+    if (!raw.trim()) throw providerError('invalid_model_output', 'The Journey report returned no structured content.');
     let answer;
-    try { answer = JSON.parse(payload.output_text); } catch (error) { throw providerError('invalid_model_output', 'The Journey report returned invalid JSON.', error); }
+    try { answer = JSON.parse(raw); } catch (error) { throw providerError('invalid_model_output', 'The Journey report returned invalid JSON.', error); }
     const sourceIds = promptPackage.context.sources.map((source) => source.source_id);
     validateJourneyReport(answer, sourceIds);
     return {

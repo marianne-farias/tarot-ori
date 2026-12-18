@@ -1,5 +1,6 @@
 import { journeyResponseSchema } from './journey-prompt.js';
 import { fetchOpenAIWithRetry } from './openai-retry.js';
+import { extractOpenAIResponseText } from './openai-response.js';
 
 export const OPENAI_JOURNEY_MODEL = process.env.OPENAI_JOURNEY_MODEL || 'gpt-4o-mini';
 
@@ -76,7 +77,7 @@ export class OpenAIJourneyProvider {
       throw providerError('model_refusal', 'A Jornada não pôde concluir esta reflexão.');
     }
 
-    const raw = payload?.output_text;
+    const raw = extractOpenAIResponseText(payload);
     if (typeof raw !== 'string' || !raw.trim()) {
       throw providerError('invalid_model_output', 'A Jornada não retornou um conteúdo estruturado.');
     }
