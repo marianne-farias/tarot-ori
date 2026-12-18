@@ -412,6 +412,10 @@ blockquote {
   position:fixed;
   width:var(--sidebar);
   height:100dvh;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#c7b99f transparent;
   background:#eee8dd;
   border-right:1px solid var(--line);
   padding:40px 22px 20px;
@@ -421,6 +425,7 @@ blockquote {
 }
 .brand {
   display:flex;
+  flex-shrink:0;
   align-items:center;
   flex-direction:column;
   width:fit-content;
@@ -448,6 +453,7 @@ blockquote {
   top:25px
 }
 .nav-label {
+  flex-shrink:0;
   font-size:10px;
   letter-spacing:2px;
   color:#968772;
@@ -455,6 +461,7 @@ blockquote {
 }
 .sidebar nav {
   display:flex;
+  flex:0 0 auto;
   flex-direction:column;
   gap:7px
 }
@@ -484,8 +491,9 @@ blockquote {
   margin-left:auto
 }
 .sidebar-bottom {
+  flex-shrink:0;
   margin-top:auto;
-  padding-top:45px
+  padding-top:clamp(20px,5vh,45px)
 }
 .sidebar-bottom>p {
   text-align:center;
@@ -3376,6 +3384,36 @@ dialog p:not(.eyebrow) {
     bottom:92px;
     font-size:12px;
     padding:13px 18px
+  }
+}
+@media(max-height:950px) and (min-width:641px) {
+  .sidebar {
+    padding-top:clamp(18px,4vh,34px);
+    padding-bottom:14px
+  }
+  .nav-label {
+    margin-top:clamp(22px,4.5vh,40px);
+    margin-bottom:12px
+  }
+  .sidebar nav {
+    gap:4px
+  }
+  .sidebar nav a {
+    padding-block:clamp(8px,1.6vh,13px)
+  }
+  .sidebar-bottom {
+    padding-top:clamp(16px,3vh,28px)
+  }
+  .sidebar-bottom>p {
+    margin-block:10px;
+    font-size:clamp(16px,2.5vh,20px);
+    line-height:1.4
+  }
+  .small-ornament {
+    margin:10px 0 16px
+  }
+  .profile-link {
+    padding-top:14px
   }
 }
 @media(max-width:360px) {
