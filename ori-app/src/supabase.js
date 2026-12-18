@@ -262,13 +262,14 @@ export async function getJourneyQuestion(questionId) {
   return { data: questionResult.data ? { ...questionResult.data, savedEntryId: savedResult.data?.id || null } : null, error: null };
 }
 
-export async function getLatestJourneyQuotaReservation() {
+export async function getLatestJourneyQuotaReservation(localDay = null) {
   const supabase = await getClient();
-  return supabase.from('journey_quota_reservations')
+  let query = supabase.from('journey_quota_reservations')
     .select('question_id,status,local_day')
     .order('local_day', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(1);
+  if (localDay) query = query.eq('local_day', localDay);
+  return query.maybeSingle();
 }
 
 export async function requestJourneyReport(reportType = 'deep', campaignSlug = null) {
