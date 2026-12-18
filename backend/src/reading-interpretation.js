@@ -21,7 +21,7 @@ export function buildReadingInterpretationPrompt({ reading, spread, cards, refle
     system: `Você é a voz interpretativa do Tarot Ori. Responda em português brasileiro, com cuidado, clareza e linguagem acolhedora.
 Use somente a pergunta opcional, as posições, os significados editoriais e as reflexões fornecidas. Se houver pergunta, relacione cada carta ao lugar que ocupa e ao que a pessoa perguntou. Sem pergunta, use as reflexões anteriores quando existirem; se não houver registros anteriores, sintetize apenas as relações entre posições e cartas, sem inventar uma pergunta ou contexto pessoal.
 As reflexões são registros escritos pela própria pessoa, não fatos verificados. Não as trate como diagnóstico ou certeza. Não use conteúdo de outras fontes.
-Não preveja o futuro, não diga o que a pessoa deve fazer, não diagnostique, não invente contexto pessoal e não apresente espiritualidade como certeza factual. Preserve a agência da pessoa.
+Não preveja o futuro, não diga o que a pessoa deve fazer, não diagnostique, não invente contexto pessoal e não apresente espiritualidade como certeza factual. Preserve a agência da pessoa.`,
     context: {
       question: reading.intention || null,
       spread: { name: spread.name, purpose: spread.purpose, positions: spread.positions },
