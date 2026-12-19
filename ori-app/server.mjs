@@ -138,13 +138,59 @@ function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
 }
 
-function waitlistConfirmationEmail(lead) {
+function localWaitlistDate(now = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).formatToParts(now).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function waitlistConfirmationEmail(lead, now = new Date()) {
+  if (localWaitlistDate(now) >= '2026-12-20') return waitlistLaunchConfirmationEmail(lead);
   const name = escapeHtml(lead.name);
   const textName = lead.name;
   return {
     subject: 'Seu cadastro no Tarot Ori está confirmado',
-    text: `Oi, ${textName}. Que bom ter você por aqui.\n\nO Ori nasceu de uma ideia simples: uma leitura de tarot não precisa acabar quando as cartas voltam para o baralho. Aqui, cada carta fica junto do que você vive, sente e registra. Com o tempo, você começa a enxergar o próprio caminho.\n\nEm 20/12 você recebe o convite para entrar no Ori. Fique de olho na sua caixa de entrada (e no spam).\n\nA análise da Jornada pode ser solicitada depois de três cartas. Se você entrar entre 29 e 31/12, basta tirar a Carta do Dia atual. Depois de cada análise, aguarde 72 horas e guarde uma nova carta ou reflexão para pedir outra.\n\nAté lá, fica uma pergunta: o que de 2026 você quer lembrar, e o que quer deixar para trás?\n\nA gente se vê em breve.\n\nEquipe Tarot Ori\n\nA sabedoria que te habita.\n\nP.S.: Acompanhe a estreia no Instagram @ori_tarot`,
-    html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f5f0e6;color:#5b5146;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden;opacity:0">Sua jornada começa aqui.</div><div style="max-width:620px;margin:0 auto;padding:36px 22px"><div style="background:#fffdf8;border:1px solid #ddcfb8;padding:42px 34px"><p style="margin:0 0 28px;color:#b27a42;letter-spacing:.24em;font-size:12px;text-transform:uppercase">TAROT ORI</p><h1 style="margin:0 0 24px;color:#50463c;font-family:Georgia,serif;font-size:32px;font-weight:400;line-height:1.2">Seu cadastro está confirmado.</h1><p style="font-size:17px;line-height:1.7">Oi, ${name}. Que bom ter você por aqui.</p><p style="font-size:16px;line-height:1.75">O Ori nasceu de uma ideia simples: uma leitura de tarot não precisa acabar quando as cartas voltam para o baralho. Aqui, cada carta fica junto do que você vive, sente e registra. Com o tempo, você começa a enxergar o próprio caminho.</p><p style="font-size:16px;line-height:1.75">Em <strong>20/12</strong> você recebe o convite para entrar no Ori. Fique de olho na sua caixa de entrada (e no spam).</p><p style="font-size:16px;line-height:1.75">A análise da Jornada pode ser solicitada depois de três cartas. Se você entrar entre 29 e 31/12, basta tirar a Carta do Dia atual. Depois de cada análise, aguarde 72 horas e guarde uma nova carta ou reflexão para pedir outra.</p><div style="margin:30px 0;padding:22px;border-left:2px solid #b27a42;background:#f8f2e8;font-family:Georgia,serif;font-size:18px;line-height:1.6">Até lá, fica uma pergunta: o que de 2026 você quer lembrar, e o que quer deixar para trás?</div><p style="font-size:16px;line-height:1.75">A gente se vê em breve.<br><br>Equipe Tarot Ori</p><p style="margin:32px 0 0;color:#b27a42;font-family:Georgia,serif;font-style:italic">A sabedoria que te habita.</p><p style="margin:30px 0 0;color:#776b5d;font-size:14px;line-height:1.6"><strong>P.S.:</strong> Acompanhe a estreia no Instagram <a href="https://www.instagram.com/ori_tarot" style="color:#a86837">@ori_tarot</a></p></div><p style="padding:22px 8px 0;color:#8b7d6b;text-align:center;font-size:12px">© 2026 Tarot Ori. Todos os direitos reservados.</p></div></body></html>`
+    preheader: 'Sua jornada começa aqui.',
+    text: `Oi, ${textName}. Que bom ter você por aqui.\n\nO Ori nasceu de uma ideia simples: uma leitura de tarô não precisa acabar quando as cartas voltam para o baralho. Aqui, cada carta fica junto do que você vive, sente e registra. Com o tempo, você começa a enxergar o próprio caminho.\n\nEm 20/12 você recebe o convite para entrar no Ori. Fique de olho na sua caixa de entrada (e no spam).\n\nAté lá, fica uma pergunta: o que de 2026 você quer lembrar, e o que quer deixar para trás?\n\nA gente se vê em breve.\n\nEquipe Tarot Ori\n\nA sabedoria que te habita.\n\nP.S.: Acompanhe a estreia no Instagram @ori_tarot`,
+    html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f5f0e6;color:#5b5146;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden;opacity:0">Sua jornada começa aqui.</div><div style="max-width:620px;margin:0 auto;padding:36px 22px"><div style="background:#fffdf8;border:1px solid #ddcfb8;padding:42px 34px"><p style="margin:0 0 28px;color:#b27a42;letter-spacing:.24em;font-size:12px;text-transform:uppercase">TAROT ORI</p><h1 style="margin:0 0 24px;color:#50463c;font-family:Georgia,serif;font-size:32px;font-weight:400;line-height:1.2">Seu cadastro está confirmado.</h1><p style="font-size:17px;line-height:1.7">Oi, ${name}. Que bom ter você por aqui.</p><p style="font-size:16px;line-height:1.75">O Ori nasceu de uma ideia simples: uma leitura de tarô não precisa acabar quando as cartas voltam para o baralho. Aqui, cada carta fica junto do que você vive, sente e registra. Com o tempo, você começa a enxergar o próprio caminho.</p><p style="font-size:16px;line-height:1.75">Em <strong>20/12</strong> você recebe o convite para entrar no Ori. Fique de olho na sua caixa de entrada (e no spam).</p><div style="margin:30px 0;padding:22px;border-left:2px solid #b27a42;background:#f8f2e8;font-family:Georgia,serif;font-size:18px;line-height:1.6">Até lá, fica uma pergunta: o que de 2026 você quer lembrar, e o que quer deixar para trás?</div><p style="font-size:16px;line-height:1.75">A gente se vê em breve.<br><br>Equipe Tarot Ori</p><p style="margin:32px 0 0;color:#b27a42;font-family:Georgia,serif;font-style:italic">A sabedoria que te habita.</p><p style="margin:30px 0 0;color:#776b5d;font-size:14px;line-height:1.6"><strong>P.S.:</strong> Acompanhe a estreia no Instagram <a href="https://www.instagram.com/ori_tarot/" style="color:#a86837">@ori_tarot</a></p></div><p style="padding:22px 8px 0;color:#8b7d6b;text-align:center;font-size:12px">© 2026 Tarot Ori. Todos os direitos reservados.</p></div></body></html>`
+  };
+}
+
+function waitlistLaunchConfirmationEmail(lead) {
+  const name = escapeHtml(lead.name);
+  const textName = lead.name;
+  const url = 'https://tarotori.trincastudio.com/campaign';
+  const preheader = 'Sua primeira carta já está te esperando.';
+  return {
+    subject: 'Seu cadastro no Tarot Ori está confirmado',
+    preheader,
+    text: `Oi, ${textName}. Que bom ter você por aqui.\n\nO Ori nasceu de uma ideia simples: uma leitura de tarot não precisa acabar quando as cartas voltam para o baralho. Aqui, cada carta fica junto do que você vive, sente e registra. Com o tempo, você começa a enxergar o próprio caminho.\n\nO Ori já está aberto. Entre agora e tire sua primeira carta do dia: ela fica salva no seu histórico, junto com o que você registrar no diário. Depois das primeiras tiragens, o Ori mostra o que suas cartas e registros dizem sobre o seu fim de ano.\n\nAté a virada, você ainda pode:\n\n- registrar suas intenções para 2027, a partir de 26/12;\n- fazer a tiragem de encerramento do ano, em 30 e 31/12.\n\nPara começar, fica uma pergunta: o que de 2026 você quer lembrar, e o que quer deixar para trás?\n\nTirar minha primeira carta: ${url}\n\nA gente se vê lá dentro.\n\nEquipe Tarot Ori\n\nA sabedoria que te habita.\n\nP.S.: Acompanhe o Ori no Instagram @ori_tarot.`,
+    html: `<!doctype html>
+<html lang="pt-BR">
+  <body style="margin:0;background:#f5f0e6;color:#5b5146;font-family:Arial,sans-serif">
+    <div style="display:none;max-height:0;overflow:hidden;opacity:0">${preheader}</div>
+    <div style="max-width:620px;margin:0 auto;padding:36px 22px">
+      <div style="background:#fffdf8;border:1px solid #ddcfb8;padding:42px 34px">
+        <p style="margin:0 0 28px;color:#b27a42;letter-spacing:.24em;font-size:12px;text-transform:uppercase">TAROT ORI</p>
+        <h1 style="margin:0 0 24px;color:#50463c;font-family:Georgia,serif;font-size:32px;font-weight:400;line-height:1.2">Seu cadastro está confirmado.</h1>
+        <p style="font-size:17px;line-height:1.7">Oi, ${name}. Que bom ter você por aqui.</p>
+        <p style="font-size:16px;line-height:1.75">O Ori nasceu de uma ideia simples: uma leitura de tarot não precisa acabar quando as cartas voltam para o baralho. Aqui, cada carta fica junto do que você vive, sente e registra. Com o tempo, você começa a enxergar o próprio caminho.</p>
+        <p style="font-size:16px;line-height:1.75">O Ori já está aberto. Entre agora e tire sua primeira carta do dia: ela fica salva no seu histórico, junto com o que você registrar no diário. Depois das primeiras tiragens, o Ori mostra o que suas cartas e registros dizem sobre o seu fim de ano.</p>
+        <p style="font-size:16px;line-height:1.75;margin-bottom:8px">Até a virada, você ainda pode:</p>
+        <ul style="font-size:16px;line-height:1.8;padding-left:24px">
+          <li>registrar suas intenções para 2027, a partir de 26/12;</li>
+          <li>fazer a tiragem de encerramento do ano, em 30 e 31/12.</li>
+        </ul>
+        <div style="margin:30px 0;padding:22px;border-left:2px solid #b27a42;background:#f8f2e8;font-family:Georgia,serif;font-size:18px;line-height:1.6">Para começar, fica uma pergunta: o que de 2026 você quer lembrar, e o que quer deixar para trás?</div>
+        <p style="margin:30px 0;text-align:center"><a href="${url}" style="display:inline-block;padding:15px 26px;border-radius:32px;background:#a96843;color:#fff;text-decoration:none">Tirar minha primeira carta</a></p>
+        <p style="font-size:16px;line-height:1.75">A gente se vê lá dentro.<br><br>Equipe Tarot Ori</p>
+        <p style="margin:32px 0 0;color:#b27a42;font-family:Georgia,serif;font-style:italic">A sabedoria que te habita.</p>
+        <p style="margin:30px 0 0;color:#776b5d;font-size:14px;line-height:1.6"><strong>P.S.:</strong> Acompanhe o Ori no Instagram <a href="https://www.instagram.com/ori_tarot/" style="color:#a86837">@ori_tarot</a>.</p>
+      </div>
+    </div>
+  </body>
+</html>`
   };
 }
 
@@ -253,9 +299,10 @@ function campaignInviteEmail(lead) {
   const name = escapeHtml(lead.name);
   const url = 'https://tarotori.trincastudio.com/campaign';
   return {
-    subject: 'A Jornada 2027 do Tarot Ori começa hoje',
-    text: `Oi, ${lead.name}.\n\nA Jornada 2027 do Tarot Ori está aberta. Você pode entrar a partir de hoje e seguir no seu ritmo, até o encerramento das etapas. Os dias anteriores à sua entrada não geram tiragens retroativas.\n\nAcesse: ${url}\n\nEntre ou crie sua conta para guardar suas cartas e reflexões.\n\nEquipe Tarot Ori\nA sabedoria que te habita.\n\nVocê recebeu este convite porque se cadastrou na lista de espera do Tarot Ori.`,
-    html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f5f0e6;color:#5b5146;font-family:Arial,sans-serif"><div style="max-width:620px;margin:0 auto;padding:36px 22px"><div style="background:#fffdf8;border:1px solid #ddcfb8;padding:42px 34px"><p style="margin:0 0 28px;color:#b27a42;letter-spacing:.24em;font-size:12px;text-transform:uppercase">TAROT ORI</p><p style="color:#b27a42;font-size:12px;letter-spacing:.18em;text-transform:uppercase">Sua jornada começa agora</p><h1 style="margin:0 0 24px;color:#50463c;font-family:Georgia,serif;font-size:32px;font-weight:400;line-height:1.2">A Jornada 2027 está aberta.</h1><p style="font-size:17px;line-height:1.7">Oi, ${name}. Que bom ter você por aqui.</p><p style="font-size:16px;line-height:1.75">Você pode entrar a partir de hoje e seguir no seu ritmo, até o encerramento das etapas. Os dias anteriores à sua entrada não geram tiragens retroativas.</p><p style="margin:30px 0"><a href="${url}" style="display:inline-block;padding:15px 26px;border-radius:32px;background:#a96843;color:#fff;text-decoration:none">Entrar na Jornada 2027</a></p><p style="font-size:15px;line-height:1.7">Entre ou crie sua conta para guardar suas cartas e reflexões.</p><p style="margin-top:32px;font-size:15px;line-height:1.7">Equipe Tarot Ori<br><em>A sabedoria que te habita.</em></p></div><p style="padding:20px 8px 0;color:#8b7d6b;text-align:center;font-size:12px">Você recebeu este convite porque se cadastrou na lista de espera do Tarot Ori.<br>© 2026 Tarot Ori. Todos os direitos reservados.</p></div></body></html>`
+    subject: 'Tarot Ori: sua primeira carta está esperando',
+    preheader: 'Seu 2027 começa antes da virada.',
+    text: `Oi, ${lead.name}.\n\nChegou o dia: o Tarot Ori está aberto, e você já pode entrar.\n\nA partir de hoje, você tira sua carta do dia, registra no diário o que está vivendo e guarda tudo num histórico só seu. Depois das primeiras tiragens, o Ori reúne suas cartas e registros e mostra o que eles dizem sobre o seu fim de ano.\n\nE tem mais pela frente:\n\n26/12: abrem as intenções para 2027.\n30 e 31/12: tiragem de encerramento do ano.\n\nQuanto antes você começar, mais o Ori tem para te mostrar.\n\nTire sua primeira carta: ${url}\n\nA gente se vê lá dentro.\n\nEquipe Tarot Ori`,
+    html: `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f5f0e6;color:#5b5146;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden;opacity:0">Seu 2027 começa antes da virada.</div><div style="max-width:620px;margin:0 auto;padding:36px 22px"><div style="background:#fffdf8;border:1px solid #ddcfb8;padding:42px 34px"><p style="margin:0 0 28px;color:#b27a42;letter-spacing:.24em;font-size:12px;text-transform:uppercase">TAROT ORI</p><h1 style="margin:0 0 24px;color:#50463c;font-family:Georgia,serif;font-size:32px;font-weight:400;line-height:1.2">Sua primeira carta está esperando.</h1><p style="font-size:17px;line-height:1.7">Oi, ${name}.</p><p style="font-size:16px;line-height:1.75">Chegou o dia: o Tarot Ori está aberto, e você já pode entrar.</p><p style="font-size:16px;line-height:1.75">A partir de hoje, você tira sua carta do dia, registra no diário o que está vivendo e guarda tudo num histórico só seu. Depois das primeiras tiragens, o Ori reúne suas cartas e registros e mostra o que eles dizem sobre o seu fim de ano.</p><p style="font-size:16px;line-height:1.75;margin-bottom:8px">E tem mais pela frente:</p><ul style="font-size:16px;line-height:1.8;padding-left:24px"><li><strong>26/12:</strong> abrem as intenções para 2027.</li><li><strong>30 e 31/12:</strong> tiragem de encerramento do ano.</li></ul><p style="font-size:16px;line-height:1.75">Quanto antes você começar, mais o Ori tem para te mostrar.</p><p style="margin:30px 0;text-align:center"><a href="${url}" style="display:inline-block;padding:15px 26px;border-radius:32px;background:#a96843;color:#fff;text-decoration:none">Tirar minha primeira carta</a></p><p style="font-size:16px;line-height:1.75">A gente se vê lá dentro.<br><br>Equipe Tarot Ori</p></div></div></body></html>`
   };
 }
 
