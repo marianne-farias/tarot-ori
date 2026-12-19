@@ -47,7 +47,7 @@ function resolveRequest(pathname) {
   const relative = pathname === '/config.js' || pathname.startsWith('/assets/') || pathname.startsWith('/capture-assets/')
     ? `public${pathname}`
     : pathname === '/'
-      ? 'capture.html'
+      ? ['campaign', 'app'].includes(publicSiteMode) ? 'capture-launch.html' : 'capture.html'
       : `.${pathname}`;
   const file = path.resolve(root, relative);
   if (!(file === root || file.startsWith(root + path.sep))) {
@@ -122,8 +122,8 @@ function withinRateLimit(req) {
 
 function isPublicAppRoute(pathname) {
   if (!pathname.startsWith('/') || pathname.startsWith('/assets/') || pathname.startsWith('/shared/') || pathname.startsWith('/capture-assets/')) return false;
-  if (pathname === '/login' || pathname === '/login/' || pathname.startsWith('/login/')) return true;
   if (!['campaign', 'app'].includes(publicSiteMode)) return false;
+  if (pathname === '/login' || pathname === '/login/' || pathname.startsWith('/login/')) return true;
   const rootSegment = pathname.slice(1).split('/')[0];
   return appRouteRoots.has(rootSegment);
 }
@@ -148,7 +148,7 @@ function localWaitlistDate(now = new Date()) {
 }
 
 function waitlistConfirmationEmail(lead, now = new Date()) {
-  if (localWaitlistDate(now) >= '2026-12-20') return waitlistLaunchConfirmationEmail(lead);
+  if (['campaign', 'app'].includes(publicSiteMode) && localWaitlistDate(now) >= '2026-12-20') return waitlistLaunchConfirmationEmail(lead);
   const name = escapeHtml(lead.name);
   const textName = lead.name;
   return {
@@ -354,6 +354,9 @@ http
   .createServer(async (req, res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      if (pathname === '/capture-launch.html' && !['campaign', 'app'].includes(publicSiteMode)) {
+        return send(res, 404, 'Not found', {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store'});
+      }
       if (pathname === '/health') {
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
@@ -418,7 +421,9 @@ http
         return sendJson(res, saved ? 200 : 503, saved ? {ok: true, created: saved.created} : {ok: false, code: 'waitlist_unavailable'});
       }
       if (pathname === '/lista/sucesso' || pathname === '/lista/sucesso/') {
-        return send(res, 302, '', {Location: '/login', 'Cache-Control': 'no-store'});
+        if (['campaign', 'app'].includes(publicSiteMode)) return send(res, 302, '', {Location: '/login', 'Cache-Control': 'no-store'});
+        const body = await readFile(path.resolve(root, 'capture-success.html'));
+        return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
       }
       if (pathname === '/trinca' || pathname === '/trinca/' || pathname.startsWith('/trinca/') || (pathname === '/index.html' && publicSiteMode === 'capture')) {
         if (!hasInternalAccess(req)) return renderInternalAccess(res, new URL(req.url, 'http://localhost').searchParams.get('error') || '');

@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#f4f0e8">
-    <meta name="description" content="No Tarot Ori, suas tiragens se conectam ao que você vive, sente e registra. Dia a dia, sua história se revela.">
-    <title>Tarot Ori — Sua leitura não termina nas cartas</title>
+    <meta name="description" content="Uma experiência digital de tarot e autoconhecimento. Entre na lista de espera do Tarot Ori para receber seu convite para a Jornada 2027.">
+    <title>Tarot Ori — Jornada 2027</title>
     <link rel="icon" href="/capture-assets/logo.png" type="image/png">
     <link rel="stylesheet" href="/capture.css">
     <!-- Meta Pixel Code -->
@@ -29,9 +29,6 @@
     <style>
       .capture-footer-button{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--deep);border-radius:40px;padding:12px 24px;background:transparent;color:var(--deep);font-weight:600;transition:background .2s,color .2s}
       .capture-footer-button:hover{background:var(--deep);color:#fff}
-      .capture-support{max-width:470px;margin:-18px 0 28px;color:var(--text);font-size:15px;line-height:1.6}
-      .capture-year-note{font-size:13px;margin:8px 0 0}
-      @media(max-width:800px){.capture-support{margin:-8px 0 24px;font-size:14px}}
     </style>
   </head>
   <body>
@@ -45,58 +42,73 @@
             <a href="#ori">O Tarot Ori</a>
             <a href="#faq">Dúvidas</a>
           </div>
-          <a class="capture-outline" href="/login">Entrar</a>
+          <a class="capture-outline" href="#lista">Lista de espera</a>
         </nav>
         <div class="capture-hero-copy">
           <p class="capture-eyebrow">✦&nbsp;&nbsp; Jornada 2027</p>
           <h1>Sua leitura<br>não termina<br><em>nas cartas.</em></h1>
           <p class="capture-lead">No Tarot Ori, suas tiragens se conectam ao que você vive, sente e registra. Dia a dia, sua história se revela.</p>
-          <p class="capture-support">O Ori já está aberto. Tire sua primeira carta hoje e comece a fechar 2026 com consciência.</p>
-          <a class="capture-button" href="/login">Tirar minha primeira carta <span aria-hidden="true">→</span></a>
+          <p class="capture-support">Entre na lista de espera e tenha acesso em primeira mão à experiência digital Tarot Ori e à Jornada 2027.</p>
+          <a class="capture-button" href="#lista">Quero experimentar <span aria-hidden="true">→</span></a>
         </div>
       </header>
 
+      <section id="lista" class="capture-list-section">
+        <p class="capture-eyebrow">Um convite para começar</p>
+        <h2>Entre na <em>lista de espera</em></h2>
+        <p>Deixe seus dados para receber o convite para a Jornada 2027.</p>
+        <form id="waitlist-form" class="capture-form">
+          <label>Nome<input name="nome" autocomplete="name" maxlength="120" required placeholder="Seu nome"></label>
+          <label>E-mail<input type="email" name="email" autocomplete="email" maxlength="254" required placeholder="seu@email.com"></label>
+          <label>Celular<input type="tel" name="celular" autocomplete="tel" maxlength="20" required placeholder="(00) 90000-0000"></label>
+          <input class="capture-honeypot" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <button class="capture-button" type="submit">Quero entrar na lista <span aria-hidden="true">→</span></button>
+        </form>
+        <p class="capture-optin-note">Ao entrar na lista, você autoriza o Tarot Ori a usar seus dados de contato para enviar o convite e informações sobre o lançamento. Você pode pedir para sair da lista a qualquer momento.</p>
+        <p id="waitlist-status" class="capture-status" role="status" aria-live="polite"></p>
+      </section>
+
       <section id="jornada" class="capture-grid">
         <div>
-          <p class="capture-eyebrow">✦&nbsp;&nbsp; Como funciona</p>
+          <p class="capture-eyebrow">✦&nbsp;&nbsp; Como vai funcionar</p>
           <h2>Feche 2026 com consciência.<br><em>Comece 2027 com intenção.</em></h2>
           <div class="capture-phones">
-            <img src="/capture-assets/escuta.webp" loading="lazy" alt="Tela de Primeira Escuta do Tarot Ori">
-            <img src="/capture-assets/palavras.webp" loading="lazy" alt="Tela de registro de intenções do Tarot Ori">
+            <img src="/capture-assets/escuta.webp" loading="lazy" alt="Tela de primeira escuta do Tarot Ori">
+            <img src="/capture-assets/palavras.webp" loading="lazy" alt="Tela de escolha de intenções do Tarot Ori">
           </div>
         </div>
         <div class="capture-steps">
-          <article><h3>Tire sua carta.</h3><p>Todo dia, faça sua tiragem diária. Cada carta fica salva no seu histórico.</p></article>
+          <article><h3>Tire sua carta.</h3><p>A partir de <strong>20/12</strong>, faça sua tiragem diária. Cada carta fica salva no seu histórico.</p></article>
           <article><h3>Registre o que está vivendo.</h3><p>Anote sentimentos, pensamentos, sonhos e acontecimentos, num diário só seu.</p></article>
-          <article><h3>Veja seu caminho até aqui.</h3><p>Depois das primeiras tiragens, o Ori reúne suas cartas e registros e revela o que eles dizem sobre o seu fim de ano.</p></article>
-          <article><h3>Prepare seu 2027.</h3><p>A partir de 26/12, registre suas intenções para o novo ano e, nos dias 30 e 31/12, faça a tiragem de encerramento.</p></article>
-          <article><h3>Acompanhe seu caminho.</h3><p>Ao longo do ano*, revisite seu histórico e veja o que se repete, o que mudou e o que pede atenção.</p><p class="capture-year-note">*Disponível para assinantes a partir de 01/01/2027.</p></article>
+          <article><h3>Veja sua jornada até aqui.</h3><p>Quando você tiver ao menos três cartas, poderá pedir uma análise da Jornada. Com sua autorização, o Ori reúne suas tiragens e registros. Quem chegar entre 29 e 31/12 pode começar depois de tirar a Carta do Dia.</p></article>
+          <article><h3>Comece sua Jornada 2027.</h3><p>Registre suas intenções para o novo ano e, nos dias <strong>30 e 31/12</strong>, faça a tiragem de encerramento.</p></article>
+          <article><h3>Acompanhe seu caminho.</h3><p>Ao longo do ano, revisite seu histórico e veja o que se repete, o que mudou e o que pede atenção.</p></article>
         </div>
       </section>
 
       <section id="ori" class="capture-grid capture-ori-section">
-        <div class="capture-deck"><span aria-hidden="true">✦</span><img src="/capture-assets/verso.webp" alt="Verso de uma carta do Oráculo Ori"></div>
+        <div class="capture-deck"><span aria-hidden="true">✦</span><img src="/capture-assets/verso.webp" alt="Verso da carta do Tarot Ori"></div>
         <div>
           <h2>Um tarot com <em>raízes brasileiras.</em></h2>
           <p>O tarot tradicional traz símbolos de outro tempo e de outra terra. <strong>O Ori nasceu aqui.</strong></p>
           <p>Ori é uma palavra iorubá ligada à ideia de cabeça e de destino pessoal, aquilo que guia cada pessoa no próprio caminho. As cartas foram criadas do zero, inspiradas na cultura afro-brasileira e nas energias associadas aos orixás.</p>
           <p>Não é religião. É um jeito de se escutar com símbolos que também são nossos.</p>
-          <a class="capture-button capture-button-light" href="/login">Tirar minha primeira carta <span aria-hidden="true">→</span></a>
+          <a class="capture-button capture-button-light" href="#lista">Quero conhecer o Tarot Ori <span aria-hidden="true">→</span></a>
         </div>
       </section>
 
       <section id="faq" class="capture-grid capture-faq">
         <h2>Perguntas<br><em>frequentes</em></h2>
         <div>
-          <details><summary>Preciso entender de tarot?</summary><p>Não. Cada carta vem com sua interpretação, e o diário é livre. No primeiro acesso, você também pode fazer a Primeira Escuta para apresentar um pouco do seu momento.</p></details>
+          <details><summary>Preciso entender de tarot?</summary><p>Não. Cada carta vem com sua interpretação, e o diário é livre.</p></details>
           <details><summary>O Ori é ligado a alguma religião?</summary><p>Não. O sistema é inspirado na cultura afro-brasileira e nas energias associadas aos orixás, sem vínculo com uma religião.</p></details>
-          <details><summary>É pago?</summary><p>A experiência de fim de ano não tem custo. A partir de 01/01, o acompanhamento ao longo do ano faz parte dos planos de assinatura.</p></details>
-          <details><summary>Meus registros ficam privados?</summary><p>Seus registros ficam vinculados à sua conta. Você pode exportar seus dados ou excluir sua conta.</p></details>
-          <details><summary>Até quando posso entrar?</summary><p>Você pode começar em qualquer dia até 31/12. Mesmo quem entra no fim do ano recebe a leitura do seu caminho.</p></details>
+          <details><summary>Vai ser pago?</summary><p>A experiência de lançamento começa sem custo. Os planos de continuidade serão apresentados durante a jornada.</p></details>
+          <details><summary>Quando começa?</summary><p>A Jornada começa em 20/12. Quem estiver na lista recebe o convite na abertura.</p></details>
         </div>
       </section>
 
-      <footer class="capture-footer"><img src="/capture-assets/logo.png" alt="Tarot Ori"><i>A sabedoria que te habita.</i><div class="capture-footer-copy"><p>© 2026 Tarot Ori. Todos os direitos reservados.</p><p>Design e tecnologia por Trinca Studio.</p></div><a class="capture-footer-button" href="/login">Tirar minha primeira carta</a></footer>
+      <footer class="capture-footer"><img src="/capture-assets/logo.png" alt="Tarot Ori"><i>A sabedoria que te habita.</i><div class="capture-footer-copy"><p>© 2026 Tarot Ori. Todos os direitos reservados.</p><p>Design e tecnologia por Trinca Studio.</p></div><a class="capture-footer-button" href="#lista">Entrar na lista</a></footer>
     </main>
+    <script type="module" src="/capture.js"></script>
   </body>
 </html>
