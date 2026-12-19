@@ -1,4 +1,4 @@
-export const JOURNEY_PROMPT_VERSION = 'journey-daily-v1';
+export const JOURNEY_PROMPT_VERSION = 'journey-daily-v2';
 export const JOURNEY_SCOPE_VERSION = 'journey-scope-v1';
 export const JOURNEY_MIN_SOURCES = 1;
 
@@ -59,6 +59,8 @@ Regras obrigatórias:
 - Não invente cartas, recorrências, datas, sentimentos de terceiros ou trechos de registros.
 - Não use nomes de tarot tradicional no lugar dos nomes do Tarot Ori.
 - Não transforme O Axé em A Torre.
+- Em cada leitura, respeite a versão de catálogo e o texto editorial que acompanham aquela leitura. O mesmo identificador em versões diferentes não autoriza misturar significados.
+- Para cartas invertidas do Oráculo Ori, o texto identificado como “Quando há desequilíbrio” é uma possibilidade contextual, não uma previsão, sentença ou avaliação da pessoa. Não invente outro significado invertido.
 - Não faça diagnóstico, previsão, promessa, ameaça ou afirmação de autoridade religiosa.
 - Não diga que a pessoa é obrigada a seguir uma prática ou conclusão.
 - Escreva em português claro, sem excesso de travessões.
@@ -101,7 +103,8 @@ export function buildJourneyEvidence(sources) {
   for (const source of sources) {
     if (source.occurredAt) days.add(String(source.occurredAt).slice(0, 10));
     for (const card of source.reading?.cards || []) {
-      const key = `${card.cardId}|${card.orientation || 'upright'}`;
+      const version = source.reading?.catalogVersion || card.catalogVersion;
+      const key = `${version ? `${version}|` : ''}${card.cardId}|${card.orientation || 'upright'}`;
       cardCounts.set(key, (cardCounts.get(key) || 0) + 1);
     }
   }
@@ -114,7 +117,7 @@ export function buildJourneyEvidence(sources) {
   };
 }
 
-export function buildJourneyQuestionPrompt({ question, sources, deckVersion = 'mvp-editorial-2026-11-26' }) {
+export function buildJourneyQuestionPrompt({ question, sources }) {
   if (typeof question !== 'string' || question.trim().length < 3 || question.trim().length > 1000) {
     throw new Error('Invalid journey question');
   }
@@ -122,8 +125,9 @@ export function buildJourneyQuestionPrompt({ question, sources, deckVersion = 'm
     return { status: 'needs_context', promptVersion: JOURNEY_PROMPT_VERSION, evidence: { sourceCount: 0, distinctDays: 0, cardRecurrences: [] } };
   }
   const evidence = buildJourneyEvidence(sources);
+  const catalogVersions = [...new Set(sources.flatMap((source) => source.reading?.catalogVersion ? [source.reading.catalogVersion] : []))].sort();
   const context = {
-    deck_version: deckVersion,
+    catalog_versions: catalogVersions,
     scope_version: JOURNEY_SCOPE_VERSION,
     question: question.trim(),
     evidence,

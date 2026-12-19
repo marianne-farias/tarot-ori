@@ -12,6 +12,50 @@ export async function fetchCampaignConfig(slug = 'jornada-2027') {
   return supabase.from('campaigns').select('slug,status,starts_at,analysis_at,closing_at,ends_at,config,updated_at').eq('slug', slug).maybeSingle();
 }
 
+export async function fetchPublishedCardCatalog() {
+  const supabase = await getClient();
+  const { data: version, error: versionError } = await supabase.from('catalog_versions')
+    .select('id,version,status,published_at')
+    .eq('status', 'published')
+    .order('published_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (versionError) return { data: null, error: versionError };
+  if (!version) return { data: [], error: null };
+
+  const { data, error } = await supabase.from('cards')
+    .select('card_id,number,official_name,cycle,editorial_title,keywords,force_text,reversed_text,cultural_attributes,art_path,editorial_status')
+    .eq('catalog_version_id', version.id)
+    .eq('editorial_status', 'approved')
+    .order('number', { ascending: true });
+  if (error) return { data: null, error };
+
+  return {
+    data: (data || []).map(row => {
+      const attributes = row.cultural_attributes || {};
+      const group = attributes.group || (row.card_id?.startsWith('major-') ? 'maiores' : row.card_id?.split('-')[0]);
+      const groupName = attributes.group_name || (group === 'maiores' ? 'Arcanos Maiores' : null);
+      return {
+        id: row.card_id,
+        number: row.number,
+        name: row.editorial_title || row.official_name,
+        group,
+        groupName,
+        cycle: row.cycle,
+        keywords: Array.isArray(row.keywords) ? row.keywords.join(' · ') : String(row.keywords || ''),
+        text: row.force_text || attributes.meaning || '',
+        reversedText: row.reversed_text || '',
+        question: attributes.reflection_question || '',
+        practice: attributes.practice || '',
+        image: row.art_path || `/assets/cards/${row.card_id}.webp`,
+        catalogVersion: version.version
+      };
+    }),
+    error: null,
+    version
+  };
+}
+
 export async function getCampaignParticipant(slug = 'jornada-2027') {
   const supabase = await getClient();
   return supabase.from('campaign_participants').select('campaign_slug,status,intention,joined_at,last_seen_at').eq('campaign_slug', slug).maybeSingle();

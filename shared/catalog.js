@@ -1,4 +1,5 @@
 import { editorialCards } from './editorial-catalog.js';
+import { oraculoEditorialCards } from './oraculo-editorial-cards.js';
 
 // Legacy generation remains only as a compatibility reference. The product catalog is
 // loaded from the approved editorial notebooks in editorial-catalog.js.
@@ -31,7 +32,9 @@ const stages=[['1','Começo','Que possibilidade você deseja cultivar?','Dê esp
 const legacyCards=majors.map((c,i)=>({id:`major-${i+1}`,number:i+1,name:c[0],group:'maiores',groupName:'Arcanos Maiores',cycle:i<8?'O Chamado':i<15?'A Travessia':'O Retorno',keywords:c[1],text:c[2],question:c[3],practice:c[4],image:`/assets/cards/major-${i+1}.webp`}));
 for(const suit of suits) stages.forEach((s,i)=>legacyCards.push({id:`${suit.id}-${i+1}`,number:i+1,name:`${s[0]==='1'&&suit.id==='emi'?'Ás':s[0]} de ${suit.name}`,group:suit.id,groupName:`${suit.name} · ${suit.element}`,cycle:suit.element,keywords:`${s[1]} · ${suit.element}`,text:`${s[1]} no campo de ${suit.theme}. Use esta imagem como ponto de partida para olhar o seu momento com atenção e liberdade.`,question:s[2],practice:s[3],image:`/assets/cards/${suit.id}-${i+1}.webp`}));
 export const cards=editorialCards;
-export const byId=Object.fromEntries(cards.map(c=>[c.id,c]));
+// Keep the current published deck as the visible library while resolving both
+// catalog generations in saved readings and card detail routes.
+export const byId=Object.fromEntries([...cards,...oraculoEditorialCards].map(c=>[c.id,c]));
 export const questions=[
 {key:'reason',title:'Hoje…',subtitle:'O que trouxe você até aqui?',options:['Estou buscando clareza','Quero entender um momento da minha vida','Estou vivendo uma mudança','Quero me conhecer melhor','Apenas senti vontade de estar aqui','Outro']},
 {key:'area',title:'Neste momento…',subtitle:'Existe alguma área da sua vida que tem pedido mais atenção?',options:['Amor e relacionamentos','Trabalho','Família','Saúde','Espiritualidade','Propósito','Ainda não sei']},

@@ -1,6 +1,6 @@
 import { buildJourneyEvidence, selectJourneySources } from './journey-prompt.js';
 
-export const JOURNEY_REPORT_PROMPT_VERSION = 'journey-report-deep-v1';
+export const JOURNEY_REPORT_PROMPT_VERSION = 'journey-report-deep-v2';
 export const JOURNEY_REPORT_MIN_SOURCES = 3;
 export const JOURNEY_REPORT_MIN_DAYS = 2;
 
@@ -31,7 +31,7 @@ export const journeyReportResponseSchema = {
   }
 };
 
-export function buildJourneyReportPrompt({ reportType = 'deep', windowStart, windowEnd, sources, consent = { granted: true, includeDiary: true, includeDreams: true, includeReadings: true, includeFirstListening: true }, deckVersion = 'mvp-editorial-2026-11-26' }) {
+export function buildJourneyReportPrompt({ reportType = 'deep', windowStart, windowEnd, sources, consent = { granted: true, includeDiary: true, includeDreams: true, includeReadings: true, includeFirstListening: true } }) {
   const selected = selectJourneySources({
     sources,
     consent
@@ -39,13 +39,14 @@ export function buildJourneyReportPrompt({ reportType = 'deep', windowStart, win
   const evidence = buildJourneyEvidence(selected);
   const minimumSources = reportType === 'campaign' ? 1 : JOURNEY_REPORT_MIN_SOURCES;
   const minimumDays = reportType === 'campaign' ? 1 : JOURNEY_REPORT_MIN_DAYS;
-  const promptVersion = reportType === 'campaign' ? 'journey-report-campaign-v2' : JOURNEY_REPORT_PROMPT_VERSION;
+  const promptVersion = reportType === 'campaign' ? 'journey-report-campaign-v3' : JOURNEY_REPORT_PROMPT_VERSION;
   if (evidence.sourceCount < minimumSources || evidence.distinctDays < minimumDays) {
     return { status: 'insufficient_data', promptVersion, evidence };
   }
+  const catalogVersions = [...new Set(selected.flatMap((source) => source.reading?.catalogVersion ? [source.reading.catalogVersion] : []))].sort();
   const context = {
     report_type: reportType,
-    deck_version: deckVersion,
+    catalog_versions: catalogVersions,
     scope_version: reportType === 'campaign' ? 'journey-campaign-scope-v2' : 'journey-scope-v1',
     window_start: windowStart || null,
     window_end: windowEnd || null,
@@ -76,6 +77,8 @@ Regras obrigatorias:
 - Nao invente cartas, datas, sentimentos de terceiros ou trechos que nao estejam nas fontes.
 - Use os nomes editoriais do Tarot Ori; nunca substitua por nomes de tarot tradicional.
 - Nao transforme O Axe em A Torre.
+- Respeite a versão de catálogo e o texto editorial associados a cada leitura. Não misture significados quando as versões de catálogo forem diferentes.
+- Em cartas invertidas do Oráculo Ori, trate “Quando há desequilíbrio” como possibilidade contextual, nunca como previsão, sentença ou diagnóstico. Não crie significados invertidos além do texto recebido.
 - Nao faca diagnostico, previsao, promessa, ameaca ou afirmacao de autoridade religiosa.
 - Escreva em portugues claro e devolva somente JSON valido conforme o schema.`
   };

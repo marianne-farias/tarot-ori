@@ -79,30 +79,44 @@ export class SupabaseWorkerRepository {
     const consents = await this.request(`consents?select=scope,granted_at,revoked_at&user_id=eq.${reading.user_id}&purpose=eq.journey_ai&policy_version=eq.journey-ai-v1&limit=1`);
     const consent = consents?.[0];
     const canReadReflections = Boolean(consent?.granted_at && !consent?.revoked_at && consent.scope?.include_diary !== false);
-    const [positionLabels, cards, reflections] = await Promise.all([
+    const [positionLabels, cards, reflections, catalogVersions] = await Promise.all([
       this.request(`spread_positions?select=position_number,label&catalog_version_id=eq.${reading.catalog_version_id}&spread_id=eq.${encodeURIComponent(reading.spread_id)}&order=position_number.asc`),
-      this.request(`cards?select=card_id,official_name,keywords,force_text,reversed_text,cultural_attributes&catalog_version_id=eq.${reading.catalog_version_id}&card_id=in.${asIn(positions.map((position) => position.card_id))}`),
+      this.request(`cards?select=card_id,official_name,editorial_title,keywords,force_text,reversed_text,cultural_attributes&catalog_version_id=eq.${reading.catalog_version_id}&card_id=in.${asIn(positions.map((position) => position.card_id))}`),
       canReadReflections
         ? this.request(`diary_entries?select=title,body,occurred_at&type=in.(reflection,intuition,reading_note)&user_id=eq.${reading.user_id}&occurred_at=lt.${encodeURIComponent(reading.created_at)}&order=occurred_at.desc&limit=20`)
-        : Promise.resolve([])
+        : Promise.resolve([]),
+      this.request(`catalog_versions?select=id,version&id=eq.${reading.catalog_version_id}&limit=1`)
     ]);
     const interpretedCards = positions.map((position) => {
       const card = cards.find((candidate) => candidate.card_id === position.card_id);
       const meaning = position.orientation === 'reversed' ? card?.reversed_text : card?.force_text;
       if (!card || !meaning) throw new Error('Card editorial meaning is missing.');
+      const editorial = card.cultural_attributes || {};
       return {
         position: position.position_number,
         positionName: positionLabels.find((item) => item.position_number === position.position_number)?.label || `Posição ${position.position_number}`,
         name: card.official_name,
+        editorialTitle: card.editorial_title || card.official_name,
+        group: editorial.group_name || null,
+        theme: editorial.theme || null,
         orientation: position.orientation,
+        meaningLabel: position.orientation === 'reversed'
+          ? editorial.group ? 'Quando há desequilíbrio' : 'Significado editorial para a posição invertida'
+          : 'Significado editorial principal',
         keywords: card.keywords,
-        meaning
+        meaning,
+        reflectionQuestion: editorial.reflection_question || null
       };
     });
     const reflectionsAuthorized = Boolean(consent?.granted_at && !consent?.revoked_at && consent.scope?.include_diary !== false);
     if (!reading.intention?.trim() && !reflectionsAuthorized) throw Object.assign(new Error('No question or authorized reflection access.'), { code: 'no_interpretation_context' });
     return {
-      reading: { id: reading.id, intention: reading.intention },
+      reading: {
+        id: reading.id,
+        intention: reading.intention,
+        catalogVersionId: reading.catalog_version_id,
+        catalogVersion: catalogVersions?.[0]?.version || null
+      },
       spread: { ...spreadData, positions: positionLabels.map((position) => position.label) },
       cards: interpretedCards,
       reflections: reflections || [],
@@ -157,9 +171,14 @@ export class SupabaseWorkerRepository {
       const positions = await this.request(`reading_positions?select=reading_id,position_number,card_id,orientation,reflection&reading_id=in.${asIn(readingIds)}`);
       const catalogIds = [...new Set((readings || []).map((reading) => reading.catalog_version_id))];
       const cardIds = [...new Set((positions || []).map((position) => position.card_id))];
-      const cards = catalogIds.length && cardIds.length
-        ? await this.request(`cards?select=catalog_version_id,card_id,official_name,editorial_title,keywords,force_text,reversed_text,cultural_attributes&catalog_version_id=in.${asIn(catalogIds)}&card_id=in.${asIn(cardIds)}`)
-        : [];
+      const [cards, catalogVersions] = catalogIds.length
+        ? await Promise.all([
+          cardIds.length
+            ? this.request(`cards?select=catalog_version_id,card_id,official_name,editorial_title,keywords,force_text,reversed_text,cultural_attributes&catalog_version_id=in.${asIn(catalogIds)}&card_id=in.${asIn(cardIds)}`)
+            : Promise.resolve([]),
+          this.request(`catalog_versions?select=id,version&id=in.${asIn(catalogIds)}`)
+        ])
+        : [[], []];
 
       for (const reading of readings || []) {
         const readingPositions = (positions || [])
@@ -167,18 +186,25 @@ export class SupabaseWorkerRepository {
           .sort((a, b) => a.position_number - b.position_number)
           .map((position) => {
             const card = (cards || []).find((item) => item.catalog_version_id === reading.catalog_version_id && item.card_id === position.card_id);
+            const editorial = card?.cultural_attributes || {};
             return {
               position: position.position_number,
               cardId: position.card_id,
               orientation: position.orientation,
+              meaningLabel: position.orientation === 'reversed'
+                ? editorial.group ? 'Quando há desequilíbrio' : 'Significado editorial para a posição invertida'
+                : 'Significado editorial principal',
               reflection: position.reflection || null,
               name: card?.official_name || position.card_id,
               editorialTitle: card?.editorial_title || null,
               keywords: card?.keywords || [],
+              theme: editorial.theme || null,
+              reflectionQuestion: editorial.reflection_question || null,
               text: position.orientation === 'reversed' ? card?.reversed_text : card?.force_text
             };
           });
         const ref = readingRefs.find((item) => item.source_id === reading.id);
+        const catalogVersion = (catalogVersions || []).find((item) => item.id === reading.catalog_version_id)?.version || reading.catalog_version_id;
         sources.push({
           sourceId: reading.id,
           sourceType: 'reading',
@@ -186,7 +212,7 @@ export class SupabaseWorkerRepository {
           occurredAt: reading.completed_at,
           title: reading.spread_id,
           body: reading.intention || '',
-          reading: { spreadId: reading.spread_id, cards: readingPositions }
+          reading: { spreadId: reading.spread_id, catalogVersion, cards: readingPositions }
         });
       }
     }
@@ -255,16 +281,37 @@ export class SupabaseWorkerRepository {
       const positions = await this.request(`reading_positions?select=reading_id,position_number,card_id,orientation,reflection&reading_id=in.${asIn(ids)}`);
       const catalogIds = [...new Set((readings || []).map((reading) => reading.catalog_version_id))];
       const cardIds = [...new Set((positions || []).map((position) => position.card_id))];
-      const cards = catalogIds.length && cardIds.length
-        ? await this.request(`cards?select=catalog_version_id,card_id,official_name,editorial_title,keywords,force_text,reversed_text,cultural_attributes&catalog_version_id=in.${asIn(catalogIds)}&card_id=in.${asIn(cardIds)}`)
-        : [];
+      const [cards, catalogVersions] = catalogIds.length
+        ? await Promise.all([
+          cardIds.length
+            ? this.request(`cards?select=catalog_version_id,card_id,official_name,editorial_title,keywords,force_text,reversed_text,cultural_attributes&catalog_version_id=in.${asIn(catalogIds)}&card_id=in.${asIn(cardIds)}`)
+            : Promise.resolve([]),
+          this.request(`catalog_versions?select=id,version&id=in.${asIn(catalogIds)}`)
+        ])
+        : [[], []];
       for (const reading of readings || []) {
         const readingPositions = (positions || []).filter((position) => position.reading_id === reading.id).sort((a, b) => a.position_number - b.position_number).map((position) => {
           const card = (cards || []).find((item) => item.catalog_version_id === reading.catalog_version_id && item.card_id === position.card_id);
-          return { position: position.position_number, cardId: position.card_id, orientation: position.orientation, reflection: position.reflection || null, name: card?.official_name || position.card_id, editorialTitle: card?.editorial_title || null, keywords: card?.keywords || [], text: position.orientation === 'reversed' ? card?.reversed_text : card?.force_text };
+          const editorial = card?.cultural_attributes || {};
+          return {
+            position: position.position_number,
+            cardId: position.card_id,
+            orientation: position.orientation,
+            meaningLabel: position.orientation === 'reversed'
+              ? editorial.group ? 'Quando há desequilíbrio' : 'Significado editorial para a posição invertida'
+              : 'Significado editorial principal',
+            reflection: position.reflection || null,
+            name: card?.official_name || position.card_id,
+            editorialTitle: card?.editorial_title || null,
+            keywords: card?.keywords || [],
+            theme: editorial.theme || null,
+            reflectionQuestion: editorial.reflection_question || null,
+            text: position.orientation === 'reversed' ? card?.reversed_text : card?.force_text
+          };
         });
         const ref = readingRefs.find((item) => item.source_id === reading.id);
-        sources.push({ sourceId: reading.id, sourceType: 'reading', sourceVersion: ref?.source_version || reading.version, occurredAt: reading.completed_at || reading.created_at, title: reading.spread_id, body: reading.intention || '', reading: { spreadId: reading.spread_id, cards: readingPositions } });
+        const catalogVersion = (catalogVersions || []).find((item) => item.id === reading.catalog_version_id)?.version || reading.catalog_version_id;
+        sources.push({ sourceId: reading.id, sourceType: 'reading', sourceVersion: ref?.source_version || reading.version, occurredAt: reading.completed_at || reading.created_at, title: reading.spread_id, body: reading.intention || '', reading: { spreadId: reading.spread_id, catalogVersion, cards: readingPositions } });
       }
     }
     if (firstListeningRefs.length) {
