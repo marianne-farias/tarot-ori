@@ -47,7 +47,7 @@ function resolveRequest(pathname) {
   const relative = pathname === '/config.js' || pathname.startsWith('/assets/') || pathname.startsWith('/capture-assets/')
     ? `public${pathname}`
     : pathname === '/'
-      ? publicSiteMode === 'capture' ? 'capture.html' : 'index.html'
+      ? 'capture.html'
       : `.${pathname}`;
   const file = path.resolve(root, relative);
   if (!(file === root || file.startsWith(root + path.sep))) {
@@ -121,7 +121,9 @@ function withinRateLimit(req) {
 }
 
 function isPublicAppRoute(pathname) {
-  if (!['campaign', 'app'].includes(publicSiteMode) || !pathname.startsWith('/') || pathname.startsWith('/assets/') || pathname.startsWith('/shared/') || pathname.startsWith('/capture-assets/')) return false;
+  if (!pathname.startsWith('/') || pathname.startsWith('/assets/') || pathname.startsWith('/shared/') || pathname.startsWith('/capture-assets/')) return false;
+  if (pathname === '/login' || pathname === '/login/' || pathname.startsWith('/login/')) return true;
+  if (!['campaign', 'app'].includes(publicSiteMode)) return false;
   const rootSegment = pathname.slice(1).split('/')[0];
   return appRouteRoots.has(rootSegment);
 }
@@ -160,7 +162,7 @@ function waitlistConfirmationEmail(lead, now = new Date()) {
 function waitlistLaunchConfirmationEmail(lead) {
   const name = escapeHtml(lead.name);
   const textName = lead.name;
-  const url = 'https://tarotori.trincastudio.com/campaign';
+  const url = 'https://tarotori.trincastudio.com/login';
   const preheader = 'Sua primeira carta já está te esperando.';
   return {
     subject: 'Seu cadastro no Tarot Ori está confirmado',
@@ -297,7 +299,7 @@ async function publicCampaignIsLive() {
 
 function campaignInviteEmail(lead) {
   const name = escapeHtml(lead.name);
-  const url = 'https://tarotori.trincastudio.com/campaign';
+  const url = 'https://tarotori.trincastudio.com/login';
   return {
     subject: 'Tarot Ori: sua primeira carta está esperando',
     preheader: 'Seu 2027 começa antes da virada.',
@@ -352,9 +354,6 @@ http
   .createServer(async (req, res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
-      if (pathname === '/' && publicSiteMode === 'campaign') {
-        return send(res, 302, '', {Location: '/campaign', 'Cache-Control': 'no-store'});
-      }
       if (pathname === '/health') {
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
@@ -419,8 +418,7 @@ http
         return sendJson(res, saved ? 200 : 503, saved ? {ok: true, created: saved.created} : {ok: false, code: 'waitlist_unavailable'});
       }
       if (pathname === '/lista/sucesso' || pathname === '/lista/sucesso/') {
-        const body = await readFile(path.resolve(root, 'capture-success.html'));
-        return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
+        return send(res, 302, '', {Location: '/login', 'Cache-Control': 'no-store'});
       }
       if (pathname === '/trinca' || pathname === '/trinca/' || pathname.startsWith('/trinca/') || (pathname === '/index.html' && publicSiteMode === 'capture')) {
         if (!hasInternalAccess(req)) return renderInternalAccess(res, new URL(req.url, 'http://localhost').searchParams.get('error') || '');

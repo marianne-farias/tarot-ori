@@ -92,7 +92,11 @@ async function getClient() {
 
 export async function sendAccessCode(email) {
   const supabase = await getClient();
-  const appPath = window.location.pathname === '/trinca' || window.location.pathname.startsWith('/trinca/') ? '/trinca/' : '/';
+  const appPath = window.location.pathname === '/trinca' || window.location.pathname.startsWith('/trinca/')
+    ? '/trinca/'
+    : window.location.pathname === '/login' || window.location.pathname.startsWith('/login/')
+      ? '/login'
+      : '/';
   return supabase.auth.signInWithOtp({
     email,
     options: {
