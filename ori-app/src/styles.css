@@ -433,6 +433,12 @@ blockquote {
   color:var(--gold);
   position:relative
 }
+.brand-logo {
+  display:block;
+  width:min(172px,100%);
+  height:auto;
+  filter:brightness(.83)
+}
 .brand-small {
   font-family:var(--serif);
   font-size:19px;
@@ -601,6 +607,13 @@ main#main {
 }
 .page-footer>span:first-child {
   letter-spacing:2px
+}
+.page-footer-logo {
+  display:block;
+  width:112px;
+  height:auto;
+  object-fit:contain;
+  filter:brightness(.83)
 }
 .page-footer a:hover {
   text-decoration:underline
@@ -2741,16 +2754,13 @@ dialog p:not(.eyebrow) {
   }
   .mobile-brand {
     display:block;
-    font-family:var(--serif);
-    letter-spacing:2px;
-    font-size:14px;
-    color:var(--gold)
+    line-height:0
   }
-  .mobile-brand b {
-    font-size:28px;
-    font-weight:400;
-    letter-spacing:1px;
-    margin-left:3px
+  .mobile-brand img {
+    display:block;
+    width:118px;
+    height:auto;
+    filter:brightness(.83)
   }
   .topbar .icon-button {
     width:36px;
