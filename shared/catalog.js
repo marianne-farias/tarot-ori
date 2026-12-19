@@ -31,11 +31,11 @@ export const suits=[{id:'ile',name:'Ilé',element:'Terra',theme:'estrutura, corp
 const stages=[['1','Começo','Que possibilidade você deseja cultivar?','Dê espaço a um primeiro passo.'],['2','Equilíbrio','Quais necessidades estão pedindo equilíbrio?','Observe como você distribui sua atenção.'],['3','Encontro','O que pode crescer com a participação de outras pessoas?','Reconheça uma troca que nutre você.'],['4','Sustentação','O que oferece segurança e o que limita seu movimento?','Cuide de uma base importante do seu cotidiano.'],['5','Desafio','Como você pode acolher uma dificuldade sem se definir por ela?','Identifique um apoio ao seu alcance.'],['6','Troca','Como dar e receber têm aparecido na sua vida?','Pratique uma troca que respeite seus limites.'],['7','Avaliação','O que merece continuidade e o que pede revisão?','Olhe para o percurso antes de escolher o próximo passo.'],['8','Movimento','Que prática pode aproximar você do que deseja?','Dedique atenção a um passo possível.'],['9','Maturidade','O que você aprendeu e já pode reconhecer em si?','Valorize algo que construiu com o tempo.'],['10','Integração','O que este ciclo lhe ensinou?','Registre um aprendizado que deseja levar adiante.'],['Omo','Curiosidade','O que você gostaria de conhecer sem precisar dominar?','Experimente olhar com curiosidade.'],['Alagbẹ','Exploração','Que direção desperta sua vontade de explorar?','Transforme a curiosidade em um gesto.'],['Iyá','Cultivo','O que precisa da sua atenção para florescer?','Cuide do que importa com presença.'],['Babá','Responsabilidade','Como usar sua experiência para sustentar sem controlar?','Escolha uma responsabilidade que faça sentido para você.']];
 const legacyCards=majors.map((c,i)=>({id:`major-${i+1}`,number:i+1,name:c[0],group:'maiores',groupName:'Arcanos Maiores',cycle:i<8?'O Chamado':i<15?'A Travessia':'O Retorno',keywords:c[1],text:c[2],question:c[3],practice:c[4],image:`/assets/cards/major-${i+1}.webp`}));
 for(const suit of suits) stages.forEach((s,i)=>legacyCards.push({id:`${suit.id}-${i+1}`,number:i+1,name:`${s[0]==='1'&&suit.id==='emi'?'Ás':s[0]} de ${suit.name}`,group:suit.id,groupName:`${suit.name} · ${suit.element}`,cycle:suit.element,keywords:`${s[1]} · ${suit.element}`,text:`${s[1]} no campo de ${suit.theme}. Use esta imagem como ponto de partida para olhar o seu momento com atenção e liberdade.`,question:s[2],practice:s[3],image:`/assets/cards/${suit.id}-${i+1}.webp`}));
-export const cards=editorialCards;
-// Keep the current published deck as the visible library while resolving both
-// catalog generations in saved readings and card detail routes.
+// Keep both generations addressable so saved readings and backups remain valid.
 const oraculoCompatibilityCards=oraculoEditorialCards.map(c=>({...c,name:c.editorialTitle||c.officialName,groupName:c.groupName||c.group,keywords:Array.isArray(c.keywords)?c.keywords.join(' · '):String(c.keywords||''),text:c.forceText||'',reversed:c.reversedText||'',question:c.reflectionQuestion||'',practice:c.practice||'',image:c.image||`/assets/cards/oraculo-ori/${c.id}.webp`}));
-export const byId=Object.fromEntries([...cards,...oraculoCompatibilityCards].map(c=>[c.id,c]));
+export const cards=oraculoCompatibilityCards;
+export const allKnownCardIds=[...new Set([...editorialCards,...cards].map(c=>c.id))];
+export const byId=Object.fromEntries([...editorialCards,...cards].map(c=>[c.id,c]));
 export const questions=[
 {key:'reason',title:'Hoje…',subtitle:'O que trouxe você até aqui?',options:['Estou buscando clareza','Quero entender um momento da minha vida','Estou vivendo uma mudança','Quero me conhecer melhor','Apenas senti vontade de estar aqui','Outro']},
 {key:'area',title:'Neste momento…',subtitle:'Existe alguma área da sua vida que tem pedido mais atenção?',options:['Amor e relacionamentos','Trabalho','Família','Saúde','Espiritualidade','Propósito','Ainda não sei']},
@@ -46,7 +46,7 @@ export const questions=[
 ];
 export const spreads=[{id:'one',name:'Uma escuta',count:1,description:'Uma carta para acolher o seu momento.',positions:['O que pede sua atenção'],icon:'sun'},{id:'three',name:'Um caminho',count:3,description:'Três cartas para ampliar o seu olhar.',positions:['Seu momento','O que pede atenção','Um caminho possível'],icon:'cards'}];
 
-// The approved MVP now includes the complete 78-card Tarot Ori catalog.
+// The active Oraculo Ori is the default deck for local and offline readings.
 export const mvpCards = cards;
 export const mvpSpreads = [
   { id: 'daily', name: 'Carta do dia', count: 1, description: 'Uma carta para acompanhar o que seu Ori pede compreensão hoje.', purpose: 'Presença no cotidiano', whenToUse: 'Quando quiser iniciar o dia ou fazer uma pausa de presença.', positions: ['O que meu Ori precisa compreender hoje'], exampleQuestion: 'O que meu Ori precisa compreender hoje?', practice: 'Observe durante o dia onde essa reflexão encontra espaço.', icon: 'sun' },

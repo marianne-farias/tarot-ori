@@ -109,6 +109,8 @@ Cada ID combina o grupo e o número da carta, por exemplo `jornada-01`, `ile-01`
 
 O banco atual exige numeração única dentro de cada versão de catálogo. Como os quatro Elementos numeram suas cartas de 01 a 10, a próxima fase precisa adaptar essa regra para aceitar a combinação de versão, grupo e número local, sem mudar os IDs das tiragens nem suas posições.
 
+**Atualização:** a regra foi ajustada na migration `202612190001_oraculo_ori_catalog_review.sql` e o catálogo foi ativado em `202612190002_publish_oraculo_ori_catalog.sql`. A observação acima registra a necessidade identificada antes da implementação.
+
 ## Fase 1 preparada localmente
 
 - `shared/oraculo-catalog.json` contém os 60 registros editoriais estruturados, com nomes, grupos, ciclos, temas, palavras-chave, texto principal, texto de desequilíbrio, pergunta de reflexão e referência ao arquivo-fonte.
@@ -120,3 +122,9 @@ O banco atual exige numeração única dentro de cada versão de catálogo. Como
 - O índice local de cartas do app agora também resolve os 60 novos IDs em leituras salvas, histórico e páginas de carta. A biblioteca e os valores padrão do MVP continuam usando as 78 cartas publicadas atuais até a etapa de ativação.
 - Verificação das artes: 60 arquivos WebP correspondem aos 60 IDs, todos legíveis; tamanhos de origem mantidos (827 × 1417 para PNGs e 1654 × 2834 para as três cartas convertidas de PDF). O conjunto ocupa aproximadamente 18,8 MiB.
 - Os workers de leitura, pergunta da Jornada e relatório agora carregam os textos pela versão de catálogo da leitura e informam à IA o nome/ciclo, tema, pergunta editorial e orientação. Nas cartas do Oráculo Ori, a posição invertida é explicitamente identificada como **Quando há desequilíbrio** e tratada como hipótese contextual. As versões de prompt foram atualizadas para registrar essa mudança.
+
+## Ativação e Fase 2
+
+- Em 19/12/2026, `oraculo-ori-2026-12-19` foi publicado em produção. Verificação somente leitura confirmou 60 cartas aprovadas, 8 tiragens, 36 posições e `published_at` preenchido.
+- O código da Fase 1 e as artes foram enviados ao GitHub em `35428a3` e `69c2f22`; a validação de produção foi confirmada pela equipe.
+- Fase 2 define o Oráculo Ori como baralho padrão também no modo local/offline, mantém os nomes e IDs antigos resolvíveis para leituras e backups existentes e ajusta o seletor para exibir a contagem do baralho ativo.
