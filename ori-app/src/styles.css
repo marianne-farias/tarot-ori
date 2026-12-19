@@ -31,16 +31,12 @@
 .campaign-orbit {
   position:relative;
   z-index:1;
-  display:grid;
-  place-items:center;
-  width:110px;
-  height:110px;
-  margin-bottom:28px;
-  color:var(--accent,#b06f45)
+  display:block;
+  width:min(280px,65vw);
+  height:auto;
+  margin:0 auto 32px;
+  object-fit:contain
 }
-.campaign-orbit span { font-size:24px; position:absolute; top:0 }
-.campaign-orbit i { width:74px; height:74px; border:1px solid currentColor; border-radius:50%; display:block }
-.campaign-orbit b { position:absolute; font-family:var(--serif,Georgia,serif); font-size:24px; font-weight:400; letter-spacing:.18em; margin-left:.18em }
 .campaign-entry .eyebrow,
 .campaign-entry h1,
 .campaign-entry .campaign-lede,
