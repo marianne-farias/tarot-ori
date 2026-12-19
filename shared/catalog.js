@@ -34,7 +34,8 @@ for(const suit of suits) stages.forEach((s,i)=>legacyCards.push({id:`${suit.id}-
 export const cards=editorialCards;
 // Keep the current published deck as the visible library while resolving both
 // catalog generations in saved readings and card detail routes.
-export const byId=Object.fromEntries([...cards,...oraculoEditorialCards].map(c=>[c.id,c]));
+const oraculoCompatibilityCards=oraculoEditorialCards.map(c=>({...c,name:c.editorialTitle||c.officialName,groupName:c.groupName||c.group,keywords:Array.isArray(c.keywords)?c.keywords.join(' · '):String(c.keywords||''),text:c.forceText||'',reversed:c.reversedText||'',question:c.reflectionQuestion||'',practice:c.practice||'',image:c.image||`/assets/cards/oraculo-ori/${c.id}.webp`}));
+export const byId=Object.fromEntries([...cards,...oraculoCompatibilityCards].map(c=>[c.id,c]));
 export const questions=[
 {key:'reason',title:'Hoje…',subtitle:'O que trouxe você até aqui?',options:['Estou buscando clareza','Quero entender um momento da minha vida','Estou vivendo uma mudança','Quero me conhecer melhor','Apenas senti vontade de estar aqui','Outro']},
 {key:'area',title:'Neste momento…',subtitle:'Existe alguma área da sua vida que tem pedido mais atenção?',options:['Amor e relacionamentos','Trabalho','Família','Saúde','Espiritualidade','Propósito','Ainda não sei']},
