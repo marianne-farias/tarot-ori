@@ -148,6 +148,24 @@ export async function verifyAccessCode(email, token) {
 
 export async function getCurrentSession() {
   const supabase = await getClient();
+  let result = await supabase.auth.getSession();
+  if (result.error || result.data?.session) return result;
+
+  const url = new URL(window.location.href);
+  const code = url.searchParams.get('code');
+  if (code) {
+    result = await supabase.auth.exchangeCodeForSession(code);
+    if (result.error) return result;
+  } else {
+    const params = new URLSearchParams(url.hash.replace(/^#/, ''));
+    const access_token = params.get('access_token');
+    const refresh_token = params.get('refresh_token');
+    if (access_token && refresh_token) {
+      result = await supabase.auth.setSession({access_token, refresh_token});
+      if (result.error) return result;
+    }
+  }
+
   return supabase.auth.getSession();
 }
 
