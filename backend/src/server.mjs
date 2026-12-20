@@ -38,6 +38,15 @@ function bearer(req) {
   return value.toLowerCase().startsWith('bearer ') ? value.slice(7).trim() : '';
 }
 
+function oriPlusSalesOpen() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Sao_Paulo',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date()) >= '2027-01-01';
+}
+
 function internalError(error) {
   console.error('[billing]', error.code || 'internal_error');
   return { error: 'Não foi possível concluir o pagamento agora. Tente novamente em instantes.' };
@@ -63,6 +72,11 @@ http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/v1/billing/checkout') {
+      if (!oriPlusSalesOpen()) {
+        const error = new Error('As assinaturas do Ori+ estarão disponíveis a partir de 1º de janeiro.');
+        error.code = 'sales_not_open';
+        throw error;
+      }
       const body = await readJson(req);
       const result = await billing.createCheckout({ accessToken: bearer(req), planCode: body.planCode });
       writeJson(res, 201, result, origin);
@@ -88,7 +102,7 @@ http.createServer(async (req, res) => {
 
     writeJson(res, 404, { error: 'not_found' }, origin);
   } catch (error) {
-    const status = error.code === 'unauthenticated' ? 401 : error.code === 'invalid_billing_plan' ? 400 : 500;
+    const status = error.code === 'unauthenticated' ? 401 : error.code === 'invalid_billing_plan' ? 400 : error.code === 'sales_not_open' ? 403 : 500;
     writeJson(res, status, status === 500 ? internalError(error) : { error: error.message });
   }
 }).listen(port, host, () => {
