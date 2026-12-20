@@ -122,8 +122,8 @@ function withinRateLimit(req) {
 
 function isPublicAppRoute(pathname) {
   if (!pathname.startsWith('/') || pathname.startsWith('/assets/') || pathname.startsWith('/shared/') || pathname.startsWith('/capture-assets/')) return false;
-  if (!['campaign', 'app'].includes(publicSiteMode)) return false;
   if (pathname === '/login' || pathname === '/login/' || pathname.startsWith('/login/')) return true;
+  if (!['campaign', 'app'].includes(publicSiteMode)) return false;
   const rootSegment = pathname.slice(1).split('/')[0];
   return appRouteRoots.has(rootSegment);
 }
