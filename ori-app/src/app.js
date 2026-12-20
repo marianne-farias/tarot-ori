@@ -567,6 +567,17 @@ authPage=function(){
   return `<div class="entrance"><aside class="entrance-aside"><div class="brand">${brand()}</div><div class="entrance-quote"><span class="eyebrow">UM ESPAÇO SEU</span><h2>Volte para<br>o seu Ori.</h2><p>Entre com segurança<br>e continue sua jornada.</p></div><span class="small-ornament">✦ &nbsp; SUAS PALAVRAS, NO SEU TEMPO &nbsp; ✦</span></aside><main class="onboarding auth-onboarding" style="--intro-image:url('/assets/mist.webp')"><div class="intro-brand">TAROT ORI</div><div class="auth-symbol">✦</div><div class="onboard-copy"><p class="eyebrow">${waitingStage?'ACESSE SUA CONTA':'ENTRAR OU CRIAR CONTA'}</p><h1>${title}</h1><p>${description}</p></div><form id="auth-form" class="auth-form"><label for="auth-email">Seu e-mail</label><input id="auth-email" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="voce@exemplo.com" value="${esc(authEmail)}" ${waitingStage?'readonly':''}>${tokenField}${authError?`<p class="auth-error" role="alert">${esc(authError)}</p>`:''}<button class="btn primary wide" type="submit" ${authBusy||authCooldown?'disabled':''}>${authBusy?'Aguarde…':authCooldown?'Aguarde alguns segundos…':buttonLabel}</button></form><div class="auth-links">${waitingStage?btn('Usar outro e-mail','auth-edit-email','text'):''}${waitingStage?btn('Enviar novamente','auth-resend','text'):''}${btn('Voltar','auth-back','text')}</div></main></div>`;
 };
 requestAuthCode=async function(email){
+  const normalizedEmail=String(email||'').trim().toLowerCase();
+  let activeSession=authSession;
+  if(!activeSession){
+    try{const {data,error}=await getCurrentSession();if(!error)activeSession=data?.session||null;}catch{}
+  }
+  if(activeSession?.user?.email?.trim().toLowerCase()===normalizedEmail){
+    authSession=activeSession;authReady=true;authBusy=true;authError='';
+    try{await hydrateAccount();authStage='email';listenStep=-2;navigate(afterLoginRoute());}
+    finally{authBusy=false;}
+    return;
+  }
   if(authCooldownUntil>Date.now()){authError='Aguarde alguns segundos antes de tentar novamente.';render();return;}
   authCooldownUntil=Date.now()+3500;window.setTimeout(()=>{if(authCooldownUntil<=Date.now())render();},3600);
   authBusy=true;authError='';authEmail=email;render();
