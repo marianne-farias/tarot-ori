@@ -396,6 +396,19 @@ export async function fetchSavedReadings(limit = 50) {
   return { data: readings, error: null };
 }
 
+export async function importLegacyReading(reading) {
+  const supabase = await getClient();
+  return supabase.rpc('import_legacy_reading', {
+    p_local_id: reading.id,
+    p_spread_id: reading.spread,
+    p_intention: reading.question || '',
+    p_card_ids: reading.cards || [],
+    p_orientations: reading.orientations || (reading.cards || []).map(() => 'upright'),
+    p_created_at: reading.date,
+    p_campaign_slug: reading.campaignSlug || null
+  });
+}
+
 export async function revealReadingPosition(sessionId, expectedPosition) {
   const supabase = await getClient();
   return supabase.rpc('reveal_reading_position', {

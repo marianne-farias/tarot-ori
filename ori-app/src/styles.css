@@ -3952,3 +3952,28 @@ dialog p:not(.eyebrow) {
 .campaign-reading-previous { margin-top:-30px; padding:22px 28px }
 .campaign-reading-previous>p:not(.eyebrow) { color:var(--muted); line-height:1.6 }
 @media (max-width:600px) { .campaign-reading-card,.campaign-reading-previous { width:calc(100% - 32px); margin-top:22px; padding:22px 18px } .campaign-reading-previous { margin-top:-10px } }
+@media(max-width:860px) {
+  .entrance {
+    height:auto;
+    min-height:100dvh;
+    overflow:visible;
+    overscroll-behavior:auto
+  }
+  .auth-onboarding {
+    height:auto;
+    min-height:100dvh;
+    overflow:visible;
+    padding:24px 26px calc(36px + env(safe-area-inset-bottom))
+  }
+  .auth-symbol {
+    margin:clamp(24px,5vh,48px) 0 18px
+  }
+  .auth-onboarding .onboard-copy {
+    flex-shrink:0
+  }
+  .auth-form,
+  .auth-links,
+  .auth-onboarding>.local-note {
+    flex-shrink:0
+  }
+}
