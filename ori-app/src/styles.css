@@ -115,6 +115,8 @@
 .campaign-timeline-reading::before,.campaign-timeline-entry::before,.campaign-timeline-report::before { content:""; position:absolute; left:-23px; top:18px; width:10px; height:10px; border:1px solid var(--accent,#a96642); border-radius:50%; background:var(--cream,#f5f0e6) }
 .campaign-timeline-reading img { width:58px; height:84px; flex:none; border-radius:5px; object-fit:cover }
 .campaign-timeline-reading span,.campaign-timeline-entry>span:last-child,.campaign-timeline-report>span:last-child { display:grid; gap:5px; min-width:0 }
+.campaign-timeline-reflection { margin-top:5px; padding-top:9px; border-top:1px solid var(--line,#d6c8b4) }
+.campaign-timeline-reflection p { margin:0; color:var(--muted,#71665c); font-size:14px; line-height:1.55 }
 .campaign-timeline-reading small,.campaign-timeline-entry small,.campaign-timeline-report small { color:var(--accent,#a96642); font-size:11px; letter-spacing:.12em; text-transform:uppercase }
 .campaign-timeline-reading strong,.campaign-timeline-entry strong,.campaign-timeline-report strong { color:var(--ink,#51483e); font:400 21px/1.2 var(--serif,Georgia,serif) }
 .campaign-timeline-reading em,.campaign-timeline-entry em,.campaign-timeline-report em { color:var(--accent,#a96642); font-size:13px; font-style:normal }
