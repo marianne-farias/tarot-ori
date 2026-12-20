@@ -1181,6 +1181,16 @@ main#main {
   font-size:34px;
   animation:journey-pulse 1.6s ease-in-out infinite
 }
+.auth-resolving {
+  display:grid;
+  min-height:100svh;
+  place-content:center;
+  justify-items:center;
+  gap:18px;
+  background:var(--cream,#f5f0e6)
+}
+.auth-resolving img { width:min(148px,42vw); height:auto }
+.auth-resolving .loading-orbit { font-size:25px }
 @keyframes journey-pulse {
   50% { opacity:.35; transform:scale(.8) }
 }
