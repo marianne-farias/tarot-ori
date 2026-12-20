@@ -715,10 +715,13 @@ function campaignDailyPreviewDrawPage(spread){return shell(`<a href="#campaign" 
 drawPage=function(){
   if(draw?.campaignSlug===campaignConfig.slug&&draw.spread==='daily'&&!draw.serverSessionId&&Array.isArray(draw.cards))return campaignDailyPreviewDrawPage(allSpreads.find(item=>item.id==='daily'));
   let html=drawPageBeforeAiDisclosure();
-  const disclosure=state.aiConsent.granted&&state.aiConsent.includeDiary
-    ? 'Ao guardar esta tiragem, a leitura pode relacionar as cartas às reflexões e intuições que você autorizou no Diário. Se escrever uma pergunta, ela também orientará sua leitura. As cartas convidam à reflexão, sem prever acontecimentos.'
-    : 'Se escrever uma pergunta, ela orientará a leitura com base nas cartas e nas posições. Sem pergunta e sem autorização para usar reflexões, você verá os significados editoriais das cartas. As cartas convidam à reflexão, sem prever acontecimentos.';
-  html=html.replace(/Quando você guardar a tiragem,[\s\S]{0,260}?posições\.[\s\S]{0,100}?acontecimentos\./,disclosure);
+  if(html.includes('<form id="draw-form"')){
+    const authorized=state.aiConsent.granted&&state.aiConsent.includeDiary;
+    const contextNotice=authorized
+      ? '<aside class="reading-context-notice is-authorized"><p class="eyebrow">AUTORIZAÇÃO ATIVA</p><p>Você autorizou o uso de reflexões e intuições elegíveis do seu Diário para contextualizar tiragens guardadas. A pergunta escrita aqui também orienta esta leitura.</p><a class="text-link" href="#profile">Revisar autorização '+icon('arrow')+'</a></aside>'
+      : '<aside class="reading-context-notice"><p class="eyebrow">SOBRE O CONTEXTO DESTA LEITURA</p><p>A pergunta escrita aqui orienta esta leitura. Reflexões e intuições do seu Diário só serão usadas se você autorizar nas preferências. Sem essa autorização, a leitura considera as cartas e a pergunta que você escrever.</p><a class="text-link" href="#profile">Ver e configurar autorização '+icon('arrow')+'</a></aside>';
+    html=html.replace('<button class="btn primary wide" type="submit">',`${contextNotice}<button class="btn primary wide" type="submit">`);
+  }
   return html;
 };
 app.addEventListener('click',event=>{const button=event.target.closest('[data-action="reveal"]');if(!button||draw?.campaignSlug!==campaignConfig.slug||draw.spread!=='daily'||draw.serverSessionId)return;event.preventDefault();event.stopImmediatePropagation();draw.revealed=[0];savePending();void saveDraw();},true);
@@ -750,9 +753,20 @@ addAiConsentPanel=function(){
   addAiConsentPanelBeforeReadingContext();
   const panel=document.querySelector('#ai-consent-panel');
   const description=panel?.querySelector(':scope > p:not(.eyebrow)');
-  if(description)description.textContent='A Jornada e as leituras das suas tiragens podem relacionar as cartas às reflexões autorizadas no seu Diário. Você escolhe quais fontes incluir. As cartas convidam à reflexão e não substituem sua autonomia.';
+  if(panel){
+    const eyebrow=panel.querySelector(':scope > .eyebrow');
+    const title=panel.querySelector(':scope > h2');
+    const grantedOption=panel.querySelector('input[name="granted"]')?.closest('label');
+    const grantedTitle=grantedOption?.querySelector('strong');
+    const grantedHelp=grantedOption?.querySelector('small');
+    if(eyebrow)eyebrow.textContent='LEITURAS E JORNADA';
+    if(title)title.textContent='Autorizações para usar seus registros';
+    if(description)description.textContent='A autorização principal permite fazer leituras da Jornada. Separadamente, você escolhe se reflexões e intuições do Diário podem contextualizar futuras tiragens guardadas. Você pode alterar essas escolhas quando quiser.';
+    if(grantedTitle)grantedTitle.textContent='Permitir leituras da Jornada';
+    if(grantedHelp)grantedHelp.textContent='Necessária para enviar perguntas à Jornada e escolher registros como contexto.';
+  }
   const diaryOption=panel?.querySelector('input[name="includeDiary"]')?.closest('label')?.querySelector('small');
-  if(diaryOption)diaryOption.textContent='Autoriza o uso das suas reflexões e intuições também nas leituras de tiragens sem pergunta.';
+  if(diaryOption)diaryOption.textContent='Quando a autorização principal está ativa, esses registros podem contextualizar tiragens guardadas, mesmo sem pergunta.';
 };
 addAiConsentPanel();
 

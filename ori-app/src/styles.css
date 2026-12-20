@@ -1055,6 +1055,29 @@ main#main {
 .spread-option .action-link {
   font-size:13px
 }
+.reading-context-notice {
+  margin:22px 0;
+  padding:16px 18px;
+  border:1px solid var(--line);
+  border-left:3px solid var(--gold);
+  border-radius:4px;
+  background:#f7f1e7
+}
+.reading-context-notice.is-authorized {
+  border-left-color:var(--terra)
+}
+.reading-context-notice .eyebrow {
+  margin:0 0 7px
+}
+.reading-context-notice p:not(.eyebrow) {
+  margin:0 0 10px;
+  color:var(--muted);
+  font-size:14px;
+  line-height:1.6
+}
+.reading-context-notice .text-link {
+  font-size:13px
+}
 .quiet-note {
   text-align:center;
   font-size:12px;
