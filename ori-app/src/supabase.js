@@ -90,6 +90,21 @@ async function getClient() {
   return client;
 }
 
+export async function lookupEmailAuthFlow(email) {
+  const response = await fetch('/api/auth/flow', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({email})
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload?.flow) {
+    const error = new Error(payload?.code || 'auth_flow_unavailable');
+    error.code = payload?.code || 'auth_flow_unavailable';
+    throw error;
+  }
+  return payload.flow;
+}
+
 export async function sendAccessCode(email) {
   const supabase = await getClient();
   const appPath = window.location.pathname === '/trinca' || window.location.pathname.startsWith('/trinca/')
@@ -100,10 +115,24 @@ export async function sendAccessCode(email) {
   return supabase.auth.signInWithOtp({
     email,
     options: {
-      shouldCreateUser: true,
+      shouldCreateUser: false,
       emailRedirectTo: `${window.location.origin}${appPath}`
     }
   });
+}
+
+export async function sendSignupConfirmation(email) {
+  const supabase = await getClient();
+  const appPath = window.location.pathname === '/trinca' || window.location.pathname.startsWith('/trinca/')
+    ? '/trinca/'
+    : '/login';
+  return supabase.auth.signUp({email, options: {emailRedirectTo: `${window.location.origin}${appPath}`}});
+}
+
+export async function resendSignupConfirmation(email) {
+  const supabase = await getClient();
+  const appPath = window.location.pathname === '/trinca' || window.location.pathname.startsWith('/trinca/') ? '/trinca/' : '/login';
+  return supabase.auth.resend({type: 'signup', email, options: {emailRedirectTo: `${window.location.origin}${appPath}`}});
 }
 
 export async function verifyAccessCode(email, token) {

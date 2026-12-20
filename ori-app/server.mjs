@@ -19,6 +19,7 @@ const resendFromEmail = process.env.RESEND_FROM_EMAIL?.trim() || '';
 const launchCampaignSlug = 'jornada-2027';
 const internalCookieName = 'tarot_ori_internal_access';
 const requestBuckets = new Map();
+const authEmailBuckets = new Map();
 const appRouteRoots = new Set(['splash','welcome','auth','listen','home','read','draw','reading','library','card','journal','history','campaign','journey','profile','about','billing']);
 
 const types = {
@@ -118,6 +119,16 @@ function withinRateLimit(req) {
   bucket.count += 1;
   requestBuckets.set(address, bucket);
   return bucket.count <= 8;
+}
+
+function withinEmailRateLimit(email) {
+  const key = String(email || '').trim().toLowerCase();
+  const now = Date.now();
+  const bucket = authEmailBuckets.get(key) || { count: 0, resetAt: now + 5 * 60_000 };
+  if (bucket.resetAt <= now) { bucket.count = 0; bucket.resetAt = now + 5 * 60_000; }
+  bucket.count += 1;
+  authEmailBuckets.set(key, bucket);
+  return bucket.count <= 5;
 }
 
 function isPublicAppRoute(pathname) {
@@ -420,6 +431,22 @@ http
         }
         const saved = await saveWaitlistLead(lead);
         return sendJson(res, saved ? 200 : 503, saved ? {ok: true, created: saved.created} : {ok: false, code: 'waitlist_unavailable'});
+      }
+      if (pathname === '/api/auth/flow' && req.method === 'POST') {
+        if (!sameOriginRequest(req)) return sendJson(res, 403, {ok: false, code: 'same_origin_required'});
+        if (!withinRateLimit(req)) return sendJson(res, 429, {ok: false, code: 'rate_limited'});
+        const body = JSON.parse(await readBody(req) || '{}');
+        const email = String(body.email || '').trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return sendJson(res, 400, {ok: false, code: 'invalid_email'});
+        if (!withinEmailRateLimit(email)) return sendJson(res, 429, {ok: false, code: 'email_rate_limited'});
+        try {
+          const result = await supabaseAdmin('rpc/lookup_email_auth_flow', {method: 'POST', body: JSON.stringify({p_email: email})});
+          const flow = Array.isArray(result) ? result[0] : result;
+          return sendJson(res, 200, {ok: true, flow: ['code', 'confirmation', 'signup'].includes(flow) ? flow : 'confirmation'});
+        } catch (error) {
+          console.error('[auth-flow] Lookup failed:', error?.message || 'lookup_failed');
+          return sendJson(res, 503, {ok: false, code: 'auth_flow_unavailable'});
+        }
       }
       if (pathname === '/lista/sucesso' || pathname === '/lista/sucesso/') {
         if (['campaign', 'app'].includes(publicSiteMode)) return send(res, 302, '', {Location: '/login', 'Cache-Control': 'no-store'});
