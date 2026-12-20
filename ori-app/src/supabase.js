@@ -126,7 +126,13 @@ export async function sendSignupConfirmation(email) {
   const appPath = window.location.pathname === '/trinca' || window.location.pathname.startsWith('/trinca/')
     ? '/trinca/'
     : '/login';
-  return supabase.auth.signUp({email, options: {emailRedirectTo: `${window.location.origin}${appPath}`}});
+  return supabase.auth.signInWithOtp({
+    email,
+    options: {
+      shouldCreateUser: true,
+      emailRedirectTo: `${window.location.origin}${appPath}`
+    }
+  });
 }
 
 export async function resendSignupConfirmation(email) {
