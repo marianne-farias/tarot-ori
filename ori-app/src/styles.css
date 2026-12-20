@@ -1945,6 +1945,9 @@ main#main {
 .auth-onboarding {
   justify-content:flex-start
 }
+.auth-onboarding > .intro-brand {
+  display:none
+}
 .auth-symbol {
   color:var(--gold);
   font-size:56px;
