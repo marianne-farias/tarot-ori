@@ -9,6 +9,7 @@ const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || '0.0.0.0';
 const requestedPublicSiteMode = process.env.PUBLIC_SITE_MODE?.trim().toLowerCase();
 const publicSiteMode = new Set(['capture', 'campaign', 'app']).has(requestedPublicSiteMode) ? requestedPublicSiteMode : 'capture';
+const publicAppUrl = process.env.PUBLIC_APP_URL?.trim().replace(/\/$/, '') || 'https://tarotori.com.br';
 const internalPassword = process.env.TRINCA_PREVIEW_PASSWORD?.trim() || '';
 const internalSecret = process.env.TRINCA_PREVIEW_SECRET?.trim() || internalPassword;
 const supabaseUrl = process.env.SUPABASE_URL?.trim().replace(/\/$/, '') || '';
@@ -175,7 +176,7 @@ function waitlistConfirmationEmail(lead, now = new Date()) {
 function waitlistLaunchConfirmationEmail(lead) {
   const name = escapeHtml(lead.name);
   const textName = lead.name;
-  const url = 'https://tarotori.trincastudio.com/login';
+  const url = `${publicAppUrl}/login`;
   const preheader = 'Sua primeira carta já está te esperando.';
   return {
     subject: 'Seu cadastro no Tarot Ori está confirmado',
@@ -312,7 +313,7 @@ async function publicCampaignIsLive() {
 
 function campaignInviteEmail(lead) {
   const name = escapeHtml(lead.name);
-  const url = 'https://tarotori.trincastudio.com/login';
+  const url = `${publicAppUrl}/login`;
   return {
     subject: 'Tarot Ori: sua primeira carta está esperando',
     preheader: 'Seu 2027 começa antes da virada.',
@@ -366,7 +367,16 @@ function sameOriginRequest(req) {
 http
   .createServer(async (req, res) => {
     try {
-      const pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+      const requestHost = String(req.headers.host || '').toLowerCase().split(':')[0];
+      const incomingUrl = new URL(req.url || '/', 'https://tarotori.com.br');
+      if (requestHost === 'tarotori.trincastudio.com' && incomingUrl.pathname !== '/health') {
+        const destination = new URL(`${incomingUrl.pathname}${incomingUrl.search}`, publicAppUrl);
+        return send(res, 302, '', {
+          Location: destination.toString(),
+          'Cache-Control': 'no-store'
+        });
+      }
+      const pathname = decodeURIComponent(incomingUrl.pathname);
       if (pathname === '/capture-launch.html' && !['campaign', 'app'].includes(publicSiteMode)) {
         return send(res, 404, 'Not found', {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store'});
       }
