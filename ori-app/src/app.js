@@ -969,4 +969,11 @@ function campaignDashboardMarkup(){
   return html;
 }
 campaignPage=campaignDashboardMarkup;
+const readingPageWithoutCampaignLibraryLink=readingPage;
+readingPage=function(id){
+  const html=readingPageWithoutCampaignLibraryLink(id);
+  const reading=state.readings.find(item=>item.id===id);
+  if(!campaignModeActive()||!reading||reading.campaignSlug!==campaignConfig.slug)return html;
+  return html.replace(/<a href="#card\/[^\"]+" class="text-link">Conhecer esta carta[\s\S]*?<\/a>/,'');
+};
 render();
