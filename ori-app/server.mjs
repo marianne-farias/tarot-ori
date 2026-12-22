@@ -120,7 +120,9 @@ function withinRateLimit(req) {
   if (bucket.resetAt <= now) { bucket.count = 0; bucket.resetAt = now + 60_000; }
   bucket.count += 1;
   requestBuckets.set(address, bucket);
-  return bucket.count <= 8;
+  // Shared mobile and office egress IPs can represent many legitimate users.
+  // Keep an abuse guard without blocking the whole network after a few logins.
+  return bucket.count <= 60;
 }
 
 function withinEmailRateLimit(email) {
@@ -525,12 +527,24 @@ http
         return sendJson(res, saved ? 200 : 503, saved ? {ok: true, created: saved.created} : {ok: false, code: 'waitlist_unavailable'});
       }
       if (pathname === '/api/auth/flow' && req.method === 'POST') {
-        if (!sameOriginRequest(req)) return sendJson(res, 403, {ok: false, code: 'same_origin_required'});
-        if (!withinRateLimit(req)) return sendJson(res, 429, {ok: false, code: 'rate_limited'});
+        if (!sameOriginRequest(req)) {
+          console.warn('[auth-flow] rejected: same_origin_required');
+          return sendJson(res, 403, {ok: false, code: 'same_origin_required'});
+        }
+        if (!withinRateLimit(req)) {
+          console.warn('[auth-flow] rejected: rate_limited');
+          return sendJson(res, 429, {ok: false, code: 'rate_limited'});
+        }
         const body = JSON.parse(await readBody(req) || '{}');
         const email = String(body.email || '').trim().toLowerCase();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) return sendJson(res, 400, {ok: false, code: 'invalid_email'});
-        if (!withinEmailRateLimit(email)) return sendJson(res, 429, {ok: false, code: 'email_rate_limited'});
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+          console.warn('[auth-flow] rejected: invalid_email');
+          return sendJson(res, 400, {ok: false, code: 'invalid_email'});
+        }
+        if (!withinEmailRateLimit(email)) {
+          console.warn('[auth-flow] rejected: email_rate_limited');
+          return sendJson(res, 429, {ok: false, code: 'email_rate_limited'});
+        }
         try {
           const result = await supabaseAdmin('rpc/lookup_email_auth_flow', {method: 'POST', body: JSON.stringify({p_email: email})});
           const flow = Array.isArray(result) ? result[0] : result;

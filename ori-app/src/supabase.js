@@ -481,9 +481,12 @@ export async function setReadingSaved(sessionId, saved = true) {
 export function readableAuthError(error) {
   const message = String(error?.message || '').toLowerCase();
   const code = String(error?.code || '').toLowerCase();
+  if (code === 'email_rate_limited' || code === 'over_email_send_rate_limit' || message.includes('only request this after') || message.includes('rate limit')) return 'Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.';
+  if (code === 'rate_limited') return 'Muitas tentativas de acesso nesta rede. Aguarde um minuto e tente novamente.';
+  if (code === 'invalid_email' || code === 'email_address_invalid' || message.includes('invalid email') || message.includes('email address is invalid')) return 'Confira o endere\u00e7o de e-mail e tente novamente.';
+  if (code === 'auth_flow_unavailable' || code === 'same_origin_required') return 'N\u00e3o foi poss\u00edvel consultar sua conta agora. Tente novamente em instantes.';
   if (code === 'over_email_send_rate_limit' || message.includes('only request this after') || message.includes('rate limit')) return 'Aguarde alguns segundos antes de solicitar outro código para este e-mail.';
   if (message.includes('invalid') || message.includes('expired') || message.includes('otp') || message.includes('token')) return 'Esse código não é válido, expirou ou não corresponde ao último e-mail enviado. Solicite outro e use somente o código da mensagem mais recente.';
-  if (message.includes('email')) return 'Confira o endereço de e-mail e tente novamente.';
   return 'Não foi possível concluir agora. Tente novamente em instantes.';
 }
 
