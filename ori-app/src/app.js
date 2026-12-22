@@ -594,7 +594,7 @@ requestAuthCode=async function(email){
       authStage='confirmation';
     }
     authBusy=false;render();
-  }catch(error){authBusy=false;authError=readableAuthError(error);render();}
+  }catch(error){authBusy=false;authError=authFlowApi.readableAuthRequestError(error);render();}
 };
 authPage=function(){
   const confirmationStage=authStage==='confirmation',codeStage=authStage==='code',waitingStage=confirmationStage||codeStage,authCooldown=authCooldownUntil>Date.now();

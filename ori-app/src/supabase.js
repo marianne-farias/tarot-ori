@@ -490,6 +490,16 @@ export function readableAuthError(error) {
   return 'Não foi possível concluir agora. Tente novamente em instantes.';
 }
 
+export function readableAuthRequestError(error) {
+  const message = String(error?.message || '').toLowerCase();
+  const code = String(error?.code || '').toLowerCase();
+  if (code === 'email_rate_limited' || code === 'over_email_send_rate_limit' || message.includes('only request this after') || message.includes('rate limit')) return 'Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.';
+  if (code === 'rate_limited') return 'Muitas tentativas de acesso nesta rede. Aguarde um minuto e tente novamente.';
+  if (code === 'invalid_email' || code === 'email_address_invalid' || message.includes('invalid email') || message.includes('email address is invalid')) return 'Confira o endere\u00e7o de e-mail e tente novamente.';
+  if (code === 'auth_flow_unavailable' || code === 'same_origin_required') return 'N\u00e3o foi poss\u00edvel consultar sua conta agora. Tente novamente em instantes.';
+  return 'N\u00e3o foi poss\u00edvel enviar o acesso agora. Tente novamente em instantes.';
+}
+
 export function readableJourneyError(error) {
   const message = String(error?.message || '').toLowerCase();
   if (message.includes('entitlement_required')) return 'Esta Jornada faz parte do Ori+.';
