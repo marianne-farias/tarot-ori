@@ -359,6 +359,59 @@ async function sendCampaignInviteBatch(limit = 10) {
   return {processed: outcomes.length, sentNow: outcomes.filter(status => status === 'sent').length, failedNow: outcomes.filter(status => status === 'failed').length, uncertainNow: outcomes.filter(status => status === 'unknown').length};
 }
 
+async function campaignFollowupStats() {
+  const rows = await supabaseAdmin('rpc/prepare_campaign_followup', {
+    method: 'POST', body: JSON.stringify({p_campaign_slug: launchCampaignSlug})
+  });
+  return Array.isArray(rows) ? rows[0] : rows;
+}
+
+function campaignFollowupEmail(lead) {
+  const name = escapeHtml(lead.name);
+  const url = `${publicAppUrl}/login`;
+  const subject = 'Qual carta saiu pra você hoje?';
+  const preheader = 'Seu 2027 começa antes da virada.';
+  const text = `Oi, ${lead.name}.\n\nO Tarot Ori está aberto, e a sua carta de hoje já está te esperando.\n\nTodo dia, você tira sua carta, registra no diário o que está vivendo e guarda tudo num histórico só seu. Depois das primeiras tiragens, o Ori reúne suas cartas e registros e mostra o que eles dizem sobre o seu fim de ano.\n\nE tem mais pela frente:\n\nDepois de três Cartas do Dia, sua primeira leitura da Jornada fica disponível. Nos dias 30 e 31/12, você também pode fazer uma tiragem especial de encerramento do ano.\n\nQuanto antes você começar, mais o Ori tem para te mostrar.\n\nTire sua primeira carta: ${url}\n\nA gente se vê lá dentro.\n\nEquipe Tarot Ori\n\nA sabedoria que te habita.`;
+  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f5f0e6;color:#5b5146;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${preheader}</div><div style="max-width:620px;margin:0 auto;padding:36px 22px"><div style="background:#fffdf8;border:1px solid #ddcfb8;padding:42px 34px"><p style="margin:0 0 28px;color:#b27a42;letter-spacing:.24em;font-size:12px;text-transform:uppercase">TAROT ORI</p><h1 style="margin:0 0 24px;color:#50463c;font-family:Georgia,serif;font-size:32px;font-weight:400;line-height:1.2">Qual carta saiu pra você hoje?</h1><p style="font-size:17px;line-height:1.7">Oi, ${name}.</p><p style="font-size:16px;line-height:1.75">O Tarot Ori está aberto, e a sua carta de hoje já está te esperando.</p><p style="font-size:16px;line-height:1.75">Todo dia, você tira sua carta, registra no diário o que está vivendo e guarda tudo num histórico só seu. Depois das primeiras tiragens, o Ori reúne suas cartas e registros e mostra o que eles dizem sobre o seu fim de ano.</p><p style="font-size:16px;line-height:1.75;margin-bottom:8px">E tem mais pela frente:</p><ul style="font-size:16px;line-height:1.8;padding-left:24px"><li>Depois de três Cartas do Dia, sua primeira leitura da Jornada fica disponível.</li><li>Nos dias 30 e 31/12, você pode fazer uma tiragem especial de encerramento do ano.</li></ul><p style="font-size:16px;line-height:1.75">Quanto antes você começar, mais o Ori tem para te mostrar.</p><p style="margin:30px 0;text-align:center"><a href="${url}" style="display:inline-block;padding:15px 26px;border-radius:32px;background:#a96843;color:#fff;text-decoration:none">Tirar minha primeira carta</a></p><p style="font-size:16px;line-height:1.75">A gente se vê lá dentro.<br><br>Equipe Tarot Ori</p><p style="font-family:Georgia,serif;font-style:italic;color:#a96843">A sabedoria que te habita.</p></div></div></body></html>`;
+  return {subject, text, html};
+}
+
+async function sendCampaignFollowupBatch(limit = 10) {
+  if (!resendApiKey || !resendFromEmail) throw Error('resend_not_configured');
+  const claimed = await supabaseAdmin('rpc/claim_campaign_followup_batch', {
+    method: 'POST', body: JSON.stringify({p_campaign_slug: launchCampaignSlug, p_limit: limit})
+  });
+  const outcomes = [];
+  for (const lead of claimed || []) {
+    let status = 'unknown', providerId = null, errorCode = null;
+    try {
+      const email = campaignFollowupEmail(lead);
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {Authorization: `Bearer ${resendApiKey}`, 'Content-Type': 'application/json'},
+        body: JSON.stringify({from: resendFromEmail, to: [lead.email], subject: email.subject, html: email.html, text: email.text})
+      });
+      const responseBody = await response.json().catch(() => ({}));
+      if (response.ok) { status = 'sent'; providerId = responseBody.id || null; }
+      else if (response.status >= 500) { status = 'unknown'; errorCode = `resend_http_${response.status}_unknown`; }
+      else { status = 'failed'; errorCode = `resend_http_${response.status}`; }
+    } catch (error) {
+      status = 'unknown';
+      errorCode = error?.name === 'AbortError' ? 'resend_timeout_unknown' : 'resend_network_unknown';
+    }
+    try {
+      await supabaseAdmin('rpc/finish_campaign_followup', {
+        method: 'POST', body: JSON.stringify({p_delivery_id: lead.delivery_id, p_status: status, p_provider_id: providerId, p_error_code: errorCode})
+      });
+    } catch (error) {
+      console.error('[campaign-followup] Delivery state update failed:', error?.message || 'database_error');
+      status = 'unknown';
+    }
+    outcomes.push(status);
+  }
+  return {processed: outcomes.length, sentNow: outcomes.filter(status => status === 'sent').length, failedNow: outcomes.filter(status => status === 'failed').length, uncertainNow: outcomes.filter(status => status === 'unknown').length};
+}
+
 function sameOriginRequest(req) {
   try { return Boolean(req.headers.origin && new URL(req.headers.origin).host === req.headers.host); }
   catch { return false; }
@@ -409,6 +462,11 @@ http
         const body = await readFile(path.resolve(root, 'campaign-invite.html'));
         return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
       }
+      if (pathname === '/internal/campaign-followup' && req.method === 'GET') {
+        if (!hasInternalAccess(req)) return renderInternalAccess(res);
+        const body = await readFile(path.resolve(root, 'campaign-followup.html'));
+        return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
+      }
       if (pathname === '/api/internal/campaign-invite' && req.method === 'POST') {
         if (!hasInternalAccess(req) || !sameOriginRequest(req)) return sendJson(res, 403, {ok: false, code: 'internal_access_required'});
         const raw = await readBody(req);
@@ -430,6 +488,29 @@ http
         } catch (error) {
           console.error('[campaign-invite] Request failed:', error?.message || 'request_failed');
           return sendJson(res, 503, {ok: false, code: error?.message || 'campaign_invite_unavailable'});
+        }
+      }
+      if (pathname === '/api/internal/campaign-followup' && req.method === 'POST') {
+        if (!hasInternalAccess(req) || !sameOriginRequest(req)) return sendJson(res, 403, {ok: false, code: 'internal_access_required'});
+        const raw = await readBody(req);
+        const body = JSON.parse(raw || '{}');
+        try {
+          if (body.action === 'preview') {
+            const stats = await campaignFollowupStats();
+            return sendJson(res, 200, {ok: true, campaignLive: await publicCampaignIsLive(), stats});
+          }
+          if (body.action === 'send') {
+            if (!(await publicCampaignIsLive())) return sendJson(res, 409, {ok: false, code: 'campaign_not_public_and_active'});
+            const before = await campaignFollowupStats();
+            if (Number(before?.uncertain || 0) > 0) return sendJson(res, 409, {ok: false, code: 'campaign_followup_delivery_requires_review', stats: before});
+            const batch = await sendCampaignFollowupBatch(10);
+            const stats = await campaignFollowupStats();
+            return sendJson(res, 200, {ok: true, campaignLive: true, batch, stats});
+          }
+          return sendJson(res, 400, {ok: false, code: 'invalid_action'});
+        } catch (error) {
+          console.error('[campaign-followup] Request failed:', error?.message || 'request_failed');
+          return sendJson(res, 503, {ok: false, code: error?.message || 'campaign_followup_unavailable'});
         }
       }
       if (pathname === '/api/waitlist' && req.method === 'POST') {

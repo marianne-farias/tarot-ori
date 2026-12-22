@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Reenvio do convite · Tarot Ori</title>
+    <style>
+      :root{color-scheme:light;--ink:#51483e;--muted:#786d61;--line:#ddcfb8;--accent:#a96843;--paper:#fffdf8;--cream:#f5f0e6}
+      *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.55 Arial,sans-serif}
+      main{width:min(100% - 32px,820px);margin:36px auto;padding:32px;background:var(--paper);border:1px solid var(--line);border-radius:16px}
+      .eyebrow{color:var(--accent);font-size:12px;letter-spacing:.18em;text-transform:uppercase}h1,h2{font-family:Georgia,'Times New Roman',serif;font-weight:400}h1{font-size:clamp(32px,6vw,48px);line-height:1.1;margin:8px 0 16px}h2{font-size:25px;margin:28px 0 8px}p{color:var(--muted)}
+      .status{padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:#f8f2e8}.status[data-live="true"]{border-color:#8ba786}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0}.stat{padding:14px;border:1px solid var(--line);border-radius:10px;text-align:center}.stat strong{display:block;font-size:24px;color:var(--ink)}.stat span{font-size:12px;color:var(--muted)}
+      .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}button{border:1px solid var(--line);border-radius:30px;padding:13px 20px;background:transparent;color:var(--ink);font-size:15px;cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);color:white}button:disabled{opacity:.48;cursor:not-allowed}.message{min-height:26px;margin-top:16px;font-size:14px}.note{padding-top:16px;border-top:1px solid var(--line);font-size:13px}
+      .preview{padding:22px;border:1px solid var(--line);border-radius:10px;background:#f8f2e8}.preview p{color:var(--ink);margin:0 0 14px}.preview .subject{font-weight:700}.preview a{display:inline-block;padding:12px 20px;border-radius:30px;background:var(--accent);color:white;text-decoration:none}
+      @media(max-width:600px){main{margin:16px auto;padding:22px 18px}.stats{grid-template-columns:repeat(2,1fr)}.actions{flex-direction:column}button{width:100%}}
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Acesso interno · Trinca Studio</p>
+      <h1>Reenvio do convite</h1>
+      <p>Prévia e envio do e-mail de 22/12 para leads que receberam o convite inicial e ainda não criaram uma conta.</p>
+      <div class="status" id="campaign-status" role="status">Consultando elegibilidade…</div>
+      <div class="stats" aria-live="polite">
+        <div class="stat"><strong id="eligible">—</strong><span>leads elegíveis</span></div>
+        <div class="stat"><strong id="pending">—</strong><span>pendentes</span></div>
+        <div class="stat"><strong id="sent">—</strong><span>enviados</span></div>
+        <div class="stat"><strong id="failed">—</strong><span>falhas</span></div>
+        <div class="stat"><strong id="uncertain">—</strong><span>em verificação</span></div>
+        <div class="stat"><strong id="skipped">—</strong><span>ignorados por já terem conta</span></div>
+      </div>
+      <div class="actions">
+        <button id="refresh">Atualizar prévia</button>
+        <button class="primary" id="send" disabled>Enviar próximos 10 e-mails</button>
+      </div>
+      <p class="message" id="message" role="status" aria-live="polite"></p>
+      <h2>Prévia do e-mail</h2>
+      <div class="preview">
+        <p><strong>Assunto:</strong> Qual carta saiu pra você hoje?</p>
+        <p><strong>Pré-cabeçalho:</strong> Seu 2027 começa antes da virada.</p>
+        <p>Oi, [nome].</p>
+        <p>O Tarot Ori está aberto, e a sua carta de hoje já está te esperando.</p>
+        <p>Todo dia, você tira sua carta, registra no diário o que está vivendo e guarda tudo num histórico só seu. Depois das primeiras tiragens, o Ori reúne suas cartas e registros e mostra o que eles dizem sobre o seu fim de ano.</p>
+        <p>E tem mais pela frente:</p>
+        <ul>
+          <li>Depois de três Cartas do Dia, sua primeira leitura da Jornada fica disponível.</li>
+          <li>Nos dias 30 e 31/12, você pode fazer uma tiragem especial de encerramento do ano.</li>
+        </ul>
+        <p>Quanto antes você começar, mais o Ori tem para te mostrar.</p>
+        <p><a href="https://tarotori.com.br/login">Tirar minha primeira carta</a></p>
+        <p>A gente se vê lá dentro.</p>
+        <p>Equipe Tarot Ori</p>
+        <p><em>A sabedoria que te habita.</em></p>
+      </div>
+      <p class="note">Só entram leads com consentimento e status de envio confirmado pelo Resend no convite inicial. Endereços que já criaram uma conta são excluídos. Cada clique envia no máximo 10 e-mails. Resultados incertos bloqueiam novos lotes para evitar duplicidade.</p>
+    </main>
+    <script>
+      const statusBox=document.querySelector('#campaign-status');
+      const message=document.querySelector('#message');
+      const sendButton=document.querySelector('#send');
+      let busy=false;
+      function number(value){return Number(value||0).toLocaleString('pt-BR')}
+      function showStats(stats={}){for(const key of ['eligible','pending','sent','failed','uncertain','skipped'])document.querySelector(`#${key}`).textContent=number(stats[key]);}
+      async function request(action){
+        if(busy)return;
+        busy=true;sendButton.disabled=true;document.querySelector('#refresh').disabled=true;message.textContent=action==='send'?'Enviando um lote…':'Consultando elegibilidade…';
+        try{
+          const response=await fetch('/api/internal/campaign-followup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action})});
+          const result=await response.json();
+          if(!response.ok||!result.ok){if(result.stats)showStats(result.stats);throw Error(result.code||'Não foi possível concluir a solicitação.');}
+          const stats=result.stats||{};showStats(stats);
+          statusBox.dataset.live=String(Boolean(result.campaignLive));
+          statusBox.textContent=result.campaignLive?'Campanha pública e ativa. O envio manual está liberado.':'Campanha ainda não está pública e ativa. A prévia não enviou e-mails.';
+          if(result.batch)message.textContent=`Lote processado: ${number(result.batch.sentNow)} enviados, ${number(result.batch.failedNow)} falhas e ${number(result.batch.uncertainNow)} resultados para verificar.`;
+          else message.textContent='Prévia atualizada. Nenhum e-mail foi enviado.';
+          sendButton.disabled=!result.campaignLive||Number(stats.pending||0)===0||Number(stats.uncertain||0)>0;
+        }catch(error){message.textContent=error.message||'Não foi possível concluir a solicitação.';}
+        finally{busy=false;document.querySelector('#refresh').disabled=false;}
+      }
+      document.querySelector('#refresh').addEventListener('click',()=>request('preview'));
+      sendButton.addEventListener('click',()=>{if(window.confirm('Enviar até 10 e-mails de reenvio para leads sem conta?'))request('send')});
+      request('preview');
+    </script>
+  </body>
+</html>
