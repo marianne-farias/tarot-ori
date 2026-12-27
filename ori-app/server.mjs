@@ -368,6 +368,75 @@ async function campaignFollowupStats() {
   return Array.isArray(rows) ? rows[0] : rows;
 }
 
+async function campaignIntentionsStats() {
+  const rows = await supabaseAdmin('rpc/prepare_campaign_intentions_2027', {
+    method: 'POST', body: JSON.stringify({})
+  });
+  return Array.isArray(rows) ? rows[0] : rows;
+}
+
+function campaignIntentionsEmail(account) {
+  const safeName = escapeHtml(account.name || '');
+  const greeting = safeName ? `Oi, ${safeName},` : 'Oi,';
+  const url = `${publicAppUrl}/campaign`;
+  const subject = 'Suas intenções para 2027 estão abertas';
+  const preheader = 'Um espaço para escrever o que você quer levar para o novo ano.';
+  const text = `${greeting}\n\nA partir de hoje, o Tarot Ori abre as intenções para 2027.\n\nÉ um espaço só seu no Tarot Ori para escrever o que você quer levar para o novo ano. Pode ser uma palavra, uma frase ou um desejo. Suas intenções ficam guardadas na sua jornada e, com a sua autorização, o Ori também considera o que você escreveu na leitura do seu caminho.\n\nNão precisa ser hoje. As intenções ficam abertas até 31/12, e em 30 e 31/12 você volta a elas na tiragem de encerramento.\n\nRegistrar minhas intenções: ${url}\n\nUm abraço,\nEquipe Tarot Ori\n\nP.S.: Enquanto isso, sua carta do dia continua te esperando no Tarot Ori.`;
+  const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;background:#f5f0e6;color:#5b5146;font-family:Arial,sans-serif"><div style="display:none;max-height:0;overflow:hidden;opacity:0">${preheader}</div><div style="max-width:620px;margin:0 auto;padding:36px 22px"><div style="background:#fffdf8;border:1px solid #ddcfb8;padding:42px 34px"><p style="margin:0 0 28px;color:#b27a42;letter-spacing:.24em;font-size:12px;text-transform:uppercase">TAROT ORI</p><h1 style="margin:0 0 24px;color:#50463c;font-family:Georgia,serif;font-size:32px;font-weight:400;line-height:1.2">Suas intenções para 2027 estão abertas.</h1><p style="font-size:17px;line-height:1.7">${greeting}</p><p style="font-size:16px;line-height:1.75">A partir de hoje, o Tarot Ori abre as intenções para 2027.</p><p style="font-size:16px;line-height:1.75">É um espaço só seu no Tarot Ori para escrever o que você quer levar para o novo ano. Pode ser uma palavra, uma frase ou um desejo. Suas intenções ficam guardadas na sua jornada e, com a sua autorização, o Ori também considera o que você escreveu na leitura do seu caminho.</p><p style="font-size:16px;line-height:1.75">Não precisa ser hoje. As intenções ficam abertas até 31/12, e em 30 e 31/12 você volta a elas na tiragem de encerramento.</p><p style="margin:30px 0;text-align:center"><a href="${url}" style="display:inline-block;padding:15px 26px;border-radius:32px;background:#a96843;color:#fff;text-decoration:none">Registrar minhas intenções</a></p><p style="font-size:16px;line-height:1.75">Um abraço,<br>Equipe Tarot Ori</p><p style="margin:24px 0 0;color:#776b5d;font-size:14px;line-height:1.6">P.S.: Enquanto isso, sua carta do dia continua te esperando no Tarot Ori.</p><p style="margin:32px 0 0;color:#b27a42;font-family:Georgia,serif;font-style:italic">A sabedoria que te habita.</p></div></div></body></html>`;
+  return {subject, preheader, text, html};
+}
+
+async function sendCampaignIntentionsBatch(limit = 10) {
+  if (!resendApiKey || !resendFromEmail) throw Error('resend_not_configured');
+  const claimed = await supabaseAdmin('rpc/claim_campaign_intentions_2027_batch', {
+    method: 'POST', body: JSON.stringify({p_limit: limit})
+  });
+  const outcomes = [];
+  for (const account of claimed || []) {
+    let status = 'unknown', providerId = null, errorCode = null;
+    try {
+      const email = campaignIntentionsEmail(account);
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {Authorization: `Bearer ${resendApiKey}`, 'Content-Type': 'application/json'},
+        body: JSON.stringify({from: resendFromEmail, to: [account.email], subject: email.subject, html: email.html, text: email.text})
+      });
+      const responseBody = await response.json().catch(() => ({}));
+      if (response.ok) { status = 'sent'; providerId = responseBody.id || null; }
+      else if (response.status >= 500) { status = 'unknown'; errorCode = `resend_http_${response.status}_unknown`; }
+      else { status = 'failed'; errorCode = `resend_http_${response.status}`; }
+    } catch (error) {
+      status = 'unknown';
+      errorCode = error?.name === 'AbortError' ? 'resend_timeout_unknown' : 'resend_network_unknown';
+    }
+    try {
+      await supabaseAdmin('rpc/finish_campaign_intentions_2027_delivery', {
+        method: 'POST', body: JSON.stringify({p_delivery_id: account.delivery_id, p_status: status, p_provider_id: providerId, p_error_code: errorCode})
+      });
+    } catch (error) {
+      console.error('[campaign-intentions-2027] Delivery state update failed:', error?.message || 'database_error');
+      status = 'unknown';
+    }
+    outcomes.push(status);
+  }
+  return {processed: outcomes.length, sentNow: outcomes.filter(status => status === 'sent').length, failedNow: outcomes.filter(status => status === 'failed').length, uncertainNow: outcomes.filter(status => status === 'unknown').length};
+}
+
+async function sendCampaignIntentionsTest(emailAddress) {
+  if (!resendApiKey || !resendFromEmail) throw Error('resend_not_configured');
+  const email = String(emailAddress || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw Error('invalid_test_email');
+  const content = campaignIntentionsEmail({name: 'Marianne'});
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {Authorization: `Bearer ${resendApiKey}`, 'Content-Type': 'application/json'},
+    body: JSON.stringify({from: resendFromEmail, to: [email], subject: `[TESTE] ${content.subject}`, html: content.html, text: content.text})
+  });
+  if (!response.ok) throw Error(`resend_http_${response.status}`);
+  const result = await response.json().catch(() => ({}));
+  return {providerId: result.id || null};
+}
+
 function campaignFollowupEmail(lead) {
   const name = escapeHtml(lead.name);
   const url = `${publicAppUrl}/login`;
@@ -469,6 +538,11 @@ http
         const body = await readFile(path.resolve(root, 'campaign-followup.html'));
         return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
       }
+      if (pathname === '/internal/campaign-intentions-2027' && req.method === 'GET') {
+        if (!hasInternalAccess(req)) return renderInternalAccess(res);
+        const body = await readFile(path.resolve(root, 'campaign-intentions-2027.html'));
+        return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
+      }
       if (pathname === '/api/internal/campaign-invite' && req.method === 'POST') {
         if (!hasInternalAccess(req) || !sameOriginRequest(req)) return sendJson(res, 403, {ok: false, code: 'internal_access_required'});
         const raw = await readBody(req);
@@ -513,6 +587,30 @@ http
         } catch (error) {
           console.error('[campaign-followup] Request failed:', error?.message || 'request_failed');
           return sendJson(res, 503, {ok: false, code: error?.message || 'campaign_followup_unavailable'});
+        }
+      }
+      if (pathname === '/api/internal/campaign-intentions-2027' && req.method === 'POST') {
+        if (!hasInternalAccess(req) || !sameOriginRequest(req)) return sendJson(res, 403, {ok: false, code: 'internal_access_required'});
+        const body = JSON.parse(await readBody(req) || '{}');
+        try {
+          if (body.action === 'preview') {
+            return sendJson(res, 200, {ok: true, stats: await campaignIntentionsStats()});
+          }
+          if (body.action === 'test') {
+            const result = await sendCampaignIntentionsTest(body.email);
+            return sendJson(res, 200, {ok: true, providerId: result.providerId});
+          }
+          if (body.action === 'send') {
+            const before = await campaignIntentionsStats();
+            if (Number(before?.uncertain || 0) > 0) return sendJson(res, 409, {ok: false, code: 'campaign_intentions_delivery_requires_review', stats: before});
+            const batch = await sendCampaignIntentionsBatch(10);
+            const stats = await campaignIntentionsStats();
+            return sendJson(res, 200, {ok: true, batch, stats});
+          }
+          return sendJson(res, 400, {ok: false, code: 'invalid_action'});
+        } catch (error) {
+          console.error('[campaign-intentions-2027] Request failed:', error?.message || 'request_failed');
+          return sendJson(res, 503, {ok: false, code: error?.message || 'campaign_intentions_unavailable'});
         }
       }
       if (pathname === '/api/waitlist' && req.method === 'POST') {
