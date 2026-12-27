@@ -464,7 +464,7 @@ app.addEventListener('submit',async e=>{
     state.campaign={slug:row.campaign_slug,joinedAt:row.joined_at};
     commit();
     const existing=state.entries.find(entry=>entry.campaignSlug===row.campaign_slug&&entry.title===title);
-    const payload={type:'reflexao',title,body:intention,occurredAt:new Date().toISOString(),campaignSlug:row.campaign_slug};
+    const payload={type:remoteDiaryTypes.reflexao,title,body:intention,occurredAt:new Date().toISOString(),campaignSlug:row.campaign_slug};
     const saved=existing?.remoteId
       ?await updateDiaryEntry(existing.remoteId,{...payload,version:existing.remoteVersion||1})
       :await createDiaryEntry(payload);
