@@ -451,6 +451,7 @@ app.addEventListener('submit',async e=>{
   e.preventDefault();
   e.stopImmediatePropagation();
   const intention=String(new FormData(e.target).get('intention')||'').trim();
+  if(!intention){toast('Escreva sua intenção antes de guardar.');return;}
   const title='Minha inten\u00e7\u00e3o para 2027';
   campaignBusy=true;
   render();
@@ -462,46 +463,27 @@ app.addEventListener('submit',async e=>{
     campaignParticipant=row;
     state.campaign={slug:row.campaign_slug,joinedAt:row.joined_at};
     commit();
-    if(intention&&!state.entries.some(entry=>entry.campaignSlug===row.campaign_slug&&entry.title===title&&entry.body===intention)){
-      const saved=await createDiaryEntry({type:'reflexao',title,body:intention,occurredAt:new Date().toISOString(),campaignSlug:row.campaign_slug});
-      if(!saved.error){const savedRow=firstRow(saved.data);if(savedRow)state.entries=[remoteDiaryEntry(savedRow),...state.entries];commit();}
-    }
+    const existing=state.entries.find(entry=>entry.campaignSlug===row.campaign_slug&&entry.title===title);
+    const payload={type:'reflexao',title,body:intention,occurredAt:new Date().toISOString(),campaignSlug:row.campaign_slug};
+    const saved=existing?.remoteId
+      ?await updateDiaryEntry(existing.remoteId,{...payload,version:existing.remoteVersion||1})
+      :await createDiaryEntry(payload);
+    if(saved.error)throw saved.error;
+    const savedRow=firstRow(saved.data);
+    if(!savedRow)throw Error('campaign_intention_diary_not_confirmed');
+    state.entries=[remoteDiaryEntry(savedRow),...state.entries.filter(entry=>entry.id!==existing?.id&&entry.remoteId!==savedRow.id)];
+    linkDiaryEntriesToReadings();
+    commit();
     campaignBusy=false;
     toast('Sua inten\u00e7\u00e3o foi guardada.');
     navigate('campaign');
-  }catch{
+  }catch(error){
     campaignBusy=false;
+    console.error('[Tarot Ori] Failed to save campaign intention to diary.',{code:error?.code,message:error?.message,details:error?.details,hint:error?.hint});
     toast('N\u00e3o foi poss\u00edvel guardar sua inten\u00e7\u00e3o agora.');
     render();
   }
 },true);
-app.addEventListener('submit',async e=>{
-  if(e.target.id!=='campaign-intention-form')return;
-  e.preventDefault();
-  const intention=String(new FormData(e.target).get('intention')||'').trim();
-  campaignBusy=true;
-  render();
-  try{
-    const {data,error}=await joinCampaign(campaignConfigSlug(),intention);
-    if(error)throw error;
-    const row=firstRow(data);
-    if(!row?.campaign_slug)throw Error('campaign_intention_failed');
-    campaignParticipant=row;
-    state.campaign={slug:row.campaign_slug,joinedAt:row.joined_at};
-    commit();
-    if(intention&&!state.entries.some(entry=>entry.campaignSlug===row.campaign_slug&&entry.title==='Minha intenção para 2027'&&entry.body===intention)){
-      const saved=await createDiaryEntry({type:'reflexao',title:'Minha intenção para 2027',body:intention,occurredAt:new Date().toISOString(),campaignSlug:row.campaign_slug});
-      if(!saved.error){const savedRow=firstRow(saved.data);if(savedRow)state.entries=[remoteDiaryEntry(savedRow),...state.entries];commit();}
-    }
-    campaignBusy=false;
-    toast('Sua intenção foi guardada.');
-    navigate('campaign');
-  }catch{
-    campaignBusy=false;
-    toast('Não foi possível guardar sua intenção agora.');
-    render();
-  }
-});
 function billingResultPage(status){
   const copy={
     success:['PAGAMENTO RECEBIDO','Seu Ori+ está sendo confirmado.','Recebemos o retorno do pagamento. A liberação do acesso acontece assim que o Asaas confirmar a transação pelo webhook.','Voltar ao meu espaço'],
