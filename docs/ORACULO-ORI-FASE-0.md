@@ -94,8 +94,8 @@ Cada ID combina o grupo e o número da carta, por exemplo `jornada-01`, `ile-01`
 | `emi-05` | 05 | O Ruído | `Oráculo Ori /II - Elementos/IV - Èmí _ Sopro/O ruído.png` |
 | `emi-06` | 06 | O Silêncio | `Oráculo Ori /II - Elementos/IV - Èmí _ Sopro/O silêncio.png` |
 | `emi-07` | 07 | O Vento | `Oráculo Ori /II - Elementos/IV - Èmí _ Sopro/O vento.png` |
-| `emi-08` | 08 | O Fio | `Oráculo Ori /II - Elementos/IV - Èmí _ Sopro/O fio.png` |
-| `emi-09` | 09 | A Voz | `Oráculo Ori /II - Elementos/IV - Èmí _ Sopro/A voz.png` |
+| `emi-08` | 08 | A Voz | `Oráculo Ori /II - Elementos/IV - Èmí _ Sopro/A voz.png` |
+| `emi-09` | 09 | O Atabaque | `Oráculo Ori /II - Elementos/IV - Èmí _ Sopro/O Atabaque.png` |
 | `emi-10` | 10 | O Canto | `Oráculo Ori /II - Elementos/IV - Èmí _ Sopro/O canto.png` |
 
 ## Regras de interpretação
@@ -118,6 +118,7 @@ O banco atual exige numeração única dentro de cada versão de catálogo. Como
 - `supabase/migrations/202612190001_oraculo_ori_catalog_review.sql` cria uma versão `review` do catálogo, copia para ela as tiragens e posições de `mvp-editorial-2026-11-26` sem alterar suas definições e insere as 60 cartas. Aplicada em produção em 19/12/2026.
 - A migration não publica nem ativa o novo catálogo e não altera registros nem versões antigas. As 60 artes agora estão em `ori-app/public/assets/cards/oraculo-ori/`, convertidas para WebP nos caminhos usados pelo catálogo; a versão segue em revisão até a etapa de ativação.
 - A regra de numeração passa a ser única por versão, ciclo e número local, permitindo que os quatro Elementos tenham cartas 01–10.
+
 - Verificação no Supabase: versão `oraculo-ori-2026-12-19` em `review`, com 60 cartas (20 Jornada e 10 de cada Elemento), 8 tiragens e 36 posições; `published_at` permanece nulo.
 - O índice local de cartas do app agora também resolve os 60 novos IDs em leituras salvas, histórico e páginas de carta. A biblioteca e os valores padrão do MVP continuam usando as 78 cartas publicadas atuais até a etapa de ativação.
 - Verificação das artes: 60 arquivos WebP correspondem aos 60 IDs, todos legíveis; tamanhos de origem mantidos (827 × 1417 para PNGs e 1654 × 2834 para as três cartas convertidas de PDF). O conjunto ocupa aproximadamente 18,8 MiB.
@@ -128,3 +129,9 @@ O banco atual exige numeração única dentro de cada versão de catálogo. Como
 - Em 19/12/2026, `oraculo-ori-2026-12-19` foi publicado em produção. Verificação somente leitura confirmou 60 cartas aprovadas, 8 tiragens, 36 posições e `published_at` preenchido.
 - O código da Fase 1 e as artes foram enviados ao GitHub em `35428a3` e `69c2f22`; a validação de produção foi confirmada pela equipe.
 - Fase 2 define o Oráculo Ori como baralho padrão também no modo local/offline, mantém os nomes e IDs antigos resolvíveis para leituras e backups existentes e ajusta o seletor para exibir a contagem do baralho ativo.
+
+## Revisão de Èmí · 27/12/2026
+
+O novo `Oraculo_Ori_-_Guia_de_Interpretacoes_2026-12-27.pdf` substitui o guia anterior para as cartas revisadas de Èmí. **A Voz** passa a ocupar o número 08 e **O Atabaque** entra no número 09; **O Fio** sai da versão nova. **O Canto** permanece no número 10. As leituras já salvas continuam vinculadas à versão de catálogo em que foram criadas, que mantém o registro histórico de O Fio.
+
+As artes novas ficam em `ori-app/public/assets/cards/oraculo-ori/emi-08-voz.png` e `emi-09-atabaque.png`. A migration `202612270003_oraculo_emi_card_update.sql` prepara a revisão `oraculo-ori-2026-12-27`, copiando as tiragens e posições da versão atual sem publicá-la.

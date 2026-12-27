@@ -801,30 +801,30 @@ export const oraculoEditorialCards = [
   {
     "id": "emi-08",
     "number": 8,
-    "name": "O Fio",
-    "group": "emi",
-    "groupName": "Èmí · Sopro",
-    "cycle": "Èmí",
-    "keywords": "Conexão · Raciocínio · Integração · Contexto · Aprendizado",
-    "text": "Ao acompanhar um fio, conseguimos perceber como partes antes distantes pertencem ao mesmo tecido. Algumas conexões aparecem somente quando observamos o conjunto.\n\nO Fio fala do momento em que um conhecimento, uma lembrança e uma situação recente começam a adquirir sentido em relação uns aos outros. Pode representar a organização de ideias, a identificação de um padrão ou a descoberta de uma explicação mais completa para um problema. A carta convida a examinar essas relações com curiosidade e cautela, distinguindo uma interpretação possível de uma certeza. Há conexões que precisam ser investigadas antes de orientar uma escolha.",
-    "reversed": "Associação sem evidências, interpretações forçadas, pensamento circular ou excesso de análise sem encaminhamento.",
-    "question": "Que relações consigo perceber, e o que ainda preciso verificar para compreendê-las?",
-    "practice": "Leve esta pergunta para o seu dia, sem pressa de encontrar uma resposta.",
-    "image": "/assets/cards/oraculo-ori/emi-08.webp"
-  },
-  {
-    "id": "emi-09",
-    "number": 9,
     "name": "A Voz",
     "group": "emi",
     "groupName": "Èmí · Sopro",
     "cycle": "Èmí",
     "keywords": "Expressão · Convicção · Autonomia · Responsabilidade · Presença",
-    "text": "A voz carrega características de quem fala: ritmo, intenção, intensidade e modos de usar a linguagem. Ao longo da vida, aprendemos a reconhecer nossa maneira de nos expressar.\n\nA Voz representa a capacidade de formular uma posição própria depois de conhecer diferentes perspectivas. Pode falar da necessidade de estabelecer um limite, apresentar uma ideia ou participar de uma conversa que vinha sendo conduzida por outras pessoas. A carta convida a expressar aquilo em que acreditamos com respeito aos demais e disponibilidade para rever nossa compreensão quando necessário. Ter voz também inclui escolher quando e como falar.",
+    "text": "Reconheça sua própria perspectiva e encontre uma forma de expressá-la com respeito. Você também pode escolher quando falar.\n\nA voz carrega características de quem fala: ritmo, intenção, intensidade e modos de usar a linguagem. Ao longo da vida, aprendemos a reconhecer nossa maneira de nos expressar. A Voz representa a capacidade de formular uma posição própria depois de conhecer diferentes perspectivas. Pode falar da necessidade de estabelecer um limite, apresentar uma ideia ou participar de uma conversa que vinha sendo conduzida por outras pessoas. A carta convida a expressar aquilo em que acreditamos com respeito aos demais e disponibilidade para rever nossa compreensão quando necessário. Ter voz também inclui escolher quando e como falar.",
     "reversed": "Medo de se posicionar, imposição de opiniões, repetição automática de outras vozes ou necessidade de ter a última palavra.",
     "question": "Em que situação preciso expressar minha perspectiva sem diminuir a de outra pessoa?",
     "practice": "Leve esta pergunta para o seu dia, sem pressa de encontrar uma resposta.",
-    "image": "/assets/cards/oraculo-ori/emi-09.webp"
+    "image": "/assets/cards/oraculo-ori/emi-08-voz.png"
+  },
+  {
+    "id": "emi-09",
+    "number": 9,
+    "name": "O Atabaque",
+    "group": "emi",
+    "groupName": "Èmí · Sopro",
+    "cycle": "Èmí",
+    "keywords": "Conexão · Chamado · Ancestralidade · Sintonia · Comunicação espiritual",
+    "text": "Escute aquilo que se manifesta além das palavras. Reconheça os vínculos, as memórias e os saberes que conectam sua existência a algo maior.\n\nExistem formas de comunicação que antecedem a palavra. O som atravessa o espaço, alcança o corpo e desperta experiências que nem sempre conseguimos traduzir pela razão. Nas tradições religiosas afro-brasileiras, o atabaque possui uma dimensão sagrada. Seus toques participam da comunicação entre o humano e o divino, carregam conhecimentos ancestrais e sustentam experiências espirituais e coletivas. Cada toque possui sentidos que são aprendidos e transmitidos pela escuta, pela prática e pela convivência. O Atabaque representa a capacidade de perceber aquilo que ultrapassa nossa experiência individual. Pode-se falar de uma reconexão espiritual, do reconhecimento de um saber ancestral, de um encontro que desperta algo profundo ou da necessidade de compreender experiências que não encontram respostas somente no pensamento racional. Há conhecimentos que recebemos antes mesmo de conseguir nomeá-los. Estão nos gestos de quem nos criou, nas histórias que atravessam gerações, nas manifestações da nossa espiritualidade e nas experiências que encontram ressonância dentro de nós. Depois de reconhecer a própria voz, o Ori aprende que sua existência também participa de uma história maior. O Atabaque convida a reconhecer essas conexões, compreender o que elas despertam e cultivar uma relação consciente com aquilo que nos orienta espiritualmente.",
+    "reversed": "O Atabaque invertido pode indicar um período de desconexão espiritual, afastamento das próprias raízes ou dificuldade de reconhecer sentido nas experiências vividas. A necessidade de explicar tudo racionalmente pode deixar pouco espaço para outras formas de conhecimento. Em contrapartida, a busca incessante por sinais e respostas espirituais também pode dificultar o discernimento e afastar o Ori da responsabilidade pelas próprias escolhas. A carta convida a investigar a qualidade das conexões que cultivamos, os conhecimentos que recebemos e a maneira como nos relacionamos com nossa espiritualidade. Pode ser necessário revisitar nossas origens, recuperar práticas significativas ou reconhecer que algumas crenças já não correspondem à nossa experiência. Reconectar-se não exige encontrar imediatamente uma resposta. Há momentos em que precisamos reaprender a escutar, respeitar o silêncio e reconhecer os limites daquilo que conseguimos compreender.",
+    "question": null,
+    "practice": "Leve esta pergunta para o seu dia, sem pressa de encontrar uma resposta.",
+    "image": "/assets/cards/oraculo-ori/emi-09-atabaque.png"
   },
   {
     "id": "emi-10",

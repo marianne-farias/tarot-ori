@@ -47,18 +47,11 @@ const appCards = cards.map((card) => ({
 }));
 
 const json = JSON.stringify(rows, null, 2);
-const migration = `-- Prepare the Oráculo Ori catalog for editorial review.
+const migration = `-- Prepare the December 27 Oráculo Ori catalog revision for editorial review.
 -- This migration does not publish or activate the new catalog.
 -- Existing catalog versions, saved readings, spreads, and spread positions remain intact.
 
 begin;
-
-alter table public.cards
-  drop constraint if exists cards_catalog_version_id_number_key;
-
-alter table public.cards
-  add constraint cards_version_cycle_number_unique
-  unique (catalog_version_id, cycle, number);
 
 do $oraculo_migration$
 declare
@@ -69,10 +62,10 @@ declare
 begin
   select id into source_catalog_id
   from public.catalog_versions
-  where version = 'mvp-editorial-2026-11-26';
+  where version = 'oraculo-ori-2026-12-19';
 
   if source_catalog_id is null then
-    raise exception 'Source catalog mvp-editorial-2026-11-26 was not found';
+    raise exception 'Source catalog oraculo-ori-2026-12-19 was not found';
   end if;
 
   select count(*) into source_spread_count
@@ -81,7 +74,7 @@ begin
   from public.spread_positions where catalog_version_id = source_catalog_id;
 
   insert into public.catalog_versions (version, status, published_at)
-  values ('oraculo-ori-2026-12-19', 'review', null)
+  values ('oraculo-ori-2026-12-27', 'review', null)
   on conflict (version) do update
     set status = 'review', published_at = null
   returning id into new_catalog_id;
@@ -164,7 +157,7 @@ $oraculo_migration$;
 commit;
 `;
 
-const target = resolve(root, 'supabase/migrations/202612190001_oraculo_ori_catalog_review.sql');
+const target = resolve(root, 'supabase/migrations/202612270003_oraculo_emi_card_update.sql');
 await writeFile(target, migration, 'utf8');
 const appCatalog = resolve(root, 'shared/oraculo-editorial-cards.js');
 await writeFile(appCatalog, `// Generated from shared/oraculo-catalog.json.\nexport const oraculoEditorialCards = ${JSON.stringify(appCards, null, 2)};\n`, 'utf8');
