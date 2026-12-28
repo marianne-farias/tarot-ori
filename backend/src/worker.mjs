@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { OpenAIJourneyProvider } from './openai-journey.js';
 import { OpenAIJourneyReportProvider } from './openai-journey-report.js';
-import { OpenAIReadingInterpretationProvider, processReadingInterpretation } from './reading-interpretation.js';
+import { OpenAIReadingInterpretationProvider, processReadingInterpretation, READING_INTERPRETATION_PROMPT_VERSION } from './reading-interpretation.js';
 import { processJourneyQuestion } from './journey-worker.js';
 import { processJourneyReport } from './journey-report-worker.js';
 import { SupabaseWorkerRepository } from './supabase-worker.js';
@@ -48,7 +48,8 @@ export async function runWorkerOnce({ repository = new SupabaseWorkerRepository(
             jobId: readingJob.job_id,
             executionToken: readingJob.execution_token,
             status: payload.status,
-            interpretation: payload.interpretation
+            interpretation: payload.interpretation,
+            promptVersion: payload.promptVersion
           })
         });
         return { status: result.status, readingId: readingJob.reading_id };
@@ -57,7 +58,8 @@ export async function runWorkerOnce({ repository = new SupabaseWorkerRepository(
           jobId: readingJob.job_id,
           executionToken: readingJob.execution_token,
           status: 'failed',
-          errorCode: error.code || 'reading_interpretation_failed'
+          errorCode: error.code || 'reading_interpretation_failed',
+          promptVersion: READING_INTERPRETATION_PROMPT_VERSION
         });
         return { status: 'failed', readingId: readingJob.reading_id, errorCode: error.code || 'reading_interpretation_failed' };
       }

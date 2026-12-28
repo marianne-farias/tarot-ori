@@ -1362,13 +1362,80 @@ main#main {
   font-weight:400;
   margin:10px 0 16px
 }
-.reading-interpretation .serif-text {
+.reading-interpretation .reading-narrative {
   font-family:var(--serif);
   font-size:20px;
-  line-height:1.6
+  line-height:1.6;
+  color:var(--ink)
 }
-.reading-interpretation .journey-block {
-  margin:20px 0
+.reading-interpretation .reading-narrative p {
+  margin:0 0 16px
+}
+.reading-interpretation .reading-narrative p:last-child {
+  margin-bottom:0
+}
+.reading-interpretation .interpretation-position {
+  padding:20px 0;
+  border-bottom:1px solid var(--line)
+}
+.reading-interpretation .interpretation-position:first-of-type {
+  padding-top:4px
+}
+.reading-interpretation .interpretation-position:last-of-type {
+  border-bottom:0
+}
+.reading-interpretation .interpretation-position h3 {
+  margin:5px 0 8px;
+  font-family:var(--serif);
+  font-size:24px;
+  font-weight:400
+}
+.reading-interpretation .interpretation-position>p:last-child {
+  margin:0;
+  font-size:15px;
+  line-height:1.65
+}
+.reading-interpretation .interpretation-synthesis-copy>p {
+  margin:0;
+  font-size:inherit;
+  line-height:inherit
+}
+.reading-interpretation .interpretation-synthesis-copy p+p {
+  margin-top:14px
+}
+.reading-interpretation .interpretation-synthesis-copy {
+  font-family:var(--serif);
+  font-size:19px;
+  line-height:1.7;
+  color:var(--ink)
+}
+.reading-interpretation .interpretation-synthesis {
+  margin-top:24px;
+  padding:20px 22px;
+  border-left:2px solid var(--gold-light);
+  background:#f3ede2
+}
+.reading-interpretation .interpretation-synthesis .eyebrow {
+  margin-bottom:10px
+}
+.reading-interpretation .interpretation-card-notes {
+  margin-top:28px
+}
+.reading-interpretation .interpretation-card-notes>.eyebrow {
+  margin-bottom:0
+}
+.reading-interpretation .interpretation-support {
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  margin:22px 0 0;
+  color:var(--muted);
+  line-height:1.65
+}
+.reading-interpretation .interpretation-support .icon {
+  flex:0 0 18px;
+  color:var(--gold);
+  margin-top:4px
 }
 .reflection {
   border-left:2px solid var(--gold-light);

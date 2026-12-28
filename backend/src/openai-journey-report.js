@@ -41,7 +41,7 @@ export class OpenAIJourneyReportProvider {
     let answer;
     try { answer = JSON.parse(raw); } catch (error) { throw providerError('invalid_model_output', 'The Journey report returned invalid JSON.', error); }
     const sourceIds = promptPackage.context.sources.map((source) => source.source_id);
-    validateJourneyReport(answer, sourceIds);
+    validateJourneyReport(answer, sourceIds, promptPackage.context.available_source_versions || []);
     return {
       answer,
       modelVersion: this.model,

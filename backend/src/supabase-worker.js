@@ -71,7 +71,7 @@ export class SupabaseWorkerRepository {
     const reading = readings?.[0];
     if (!reading || !reading.is_saved || reading.status !== 'completed') throw new Error('Reading is not eligible for interpretation.');
     const [spreadRows, positions] = await Promise.all([
-      this.request(`spreads?select=name,purpose&catalog_version_id=eq.${reading.catalog_version_id}&spread_id=eq.${encodeURIComponent(reading.spread_id)}&limit=1`),
+      this.request(`spreads?select=spread_id,name,purpose&catalog_version_id=eq.${reading.catalog_version_id}&spread_id=eq.${encodeURIComponent(reading.spread_id)}&limit=1`),
       this.request(`reading_positions?select=position_number,card_id,orientation,revealed_at&reading_id=eq.${readingId}&order=position_number.asc`)
     ]);
     const spreadData = spreadRows?.[0];
@@ -80,7 +80,7 @@ export class SupabaseWorkerRepository {
     const consent = consents?.[0];
     const canReadReflections = Boolean(consent?.granted_at && !consent?.revoked_at && consent.scope?.include_diary !== false);
     const [positionLabels, cards, reflections, catalogVersions] = await Promise.all([
-      this.request(`spread_positions?select=position_number,label&catalog_version_id=eq.${reading.catalog_version_id}&spread_id=eq.${encodeURIComponent(reading.spread_id)}&order=position_number.asc`),
+      this.request(`spread_positions?select=position_number,position_key,label&catalog_version_id=eq.${reading.catalog_version_id}&spread_id=eq.${encodeURIComponent(reading.spread_id)}&order=position_number.asc`),
       this.request(`cards?select=card_id,official_name,editorial_title,keywords,force_text,reversed_text,cultural_attributes&catalog_version_id=eq.${reading.catalog_version_id}&card_id=in.${asIn(positions.map((position) => position.card_id))}`),
       canReadReflections
         ? this.request(`diary_entries?select=title,body,occurred_at&type=in.(reflection,intuition,reading_note)&user_id=eq.${reading.user_id}&occurred_at=lt.${encodeURIComponent(reading.created_at)}&order=occurred_at.desc&limit=20`)
@@ -89,12 +89,16 @@ export class SupabaseWorkerRepository {
     ]);
     const interpretedCards = positions.map((position) => {
       const card = cards.find((candidate) => candidate.card_id === position.card_id);
+      const spreadPosition = positionLabels.find((item) => item.position_number === position.position_number);
       const meaning = position.orientation === 'reversed' ? card?.reversed_text : card?.force_text;
-      if (!card || !meaning) throw new Error('Card editorial meaning is missing.');
+      if (!card || !meaning || !spreadPosition?.position_key) throw new Error('Card or spread position editorial meaning is missing.');
       const editorial = card.cultural_attributes || {};
       return {
+        cardId: position.card_id,
+        positionId: spreadPosition.position_key,
         position: position.position_number,
-        positionName: positionLabels.find((item) => item.position_number === position.position_number)?.label || `Posição ${position.position_number}`,
+        positionKey: spreadPosition.position_key,
+        positionName: spreadPosition.label,
         name: card.official_name,
         editorialTitle: card.editorial_title || card.official_name,
         group: editorial.group_name || null,
@@ -109,7 +113,6 @@ export class SupabaseWorkerRepository {
       };
     });
     const reflectionsAuthorized = Boolean(consent?.granted_at && !consent?.revoked_at && consent.scope?.include_diary !== false);
-    if (!reading.intention?.trim() && !reflectionsAuthorized) throw Object.assign(new Error('No question or authorized reflection access.'), { code: 'no_interpretation_context' });
     return {
       reading: {
         id: reading.id,
@@ -117,20 +120,21 @@ export class SupabaseWorkerRepository {
         catalogVersionId: reading.catalog_version_id,
         catalogVersion: catalogVersions?.[0]?.version || null
       },
-      spread: { ...spreadData, positions: positionLabels.map((position) => position.label) },
+      spread: { id: spreadData.spread_id, name: spreadData.name, purpose: spreadData.purpose, positions: positionLabels.map((position) => position.label) },
       cards: interpretedCards,
       reflections: reflections || [],
       reflectionsAuthorized
     };
   }
 
-  async finishReadingInterpretationJob({ jobId, executionToken, status, interpretation = null, errorCode = null }) {
+  async finishReadingInterpretationJob({ jobId, executionToken, status, interpretation = null, errorCode = null, promptVersion = null }) {
     return this.rpc('finish_reading_interpretation_job', {
       p_job_id: jobId,
       p_execution_token: executionToken,
       p_status: status,
       p_interpretation: interpretation,
-      p_error_code: errorCode
+      p_error_code: errorCode,
+      p_prompt_version: promptVersion
     });
   }
 
@@ -269,7 +273,7 @@ export class SupabaseWorkerRepository {
     const sources = [];
     if (diaryRefs.length) {
       const ids = diaryRefs.map((ref) => ref.source_id);
-      const rows = await this.request(`diary_entries?select=id,type,title,body,occurred_at,version&id=in.${asIn(ids)}`);
+      const rows = await this.request(`diary_entries?select=id,user_id,type,title,body,occurred_at,version&user_id=eq.${report.user_id}&id=in.${asIn(ids)}`);
       for (const row of rows || []) {
         const ref = diaryRefs.find((item) => item.source_id === row.id);
         sources.push({ sourceId: row.id, sourceType: row.type, sourceVersion: ref?.source_version || row.version, occurredAt: row.occurred_at, title: row.title, body: row.body });
@@ -277,24 +281,33 @@ export class SupabaseWorkerRepository {
     }
     if (readingRefs.length) {
       const ids = readingRefs.map((ref) => ref.source_id);
-      const readings = await this.request(`reading_sessions?select=id,catalog_version_id,spread_id,intention,version,completed_at,created_at&id=in.${asIn(ids)}`);
-      const positions = await this.request(`reading_positions?select=reading_id,position_number,card_id,orientation,reflection&reading_id=in.${asIn(ids)}`);
+      const readings = await this.request(`reading_sessions?select=id,user_id,catalog_version_id,spread_id,intention,version,completed_at,created_at&user_id=eq.${report.user_id}&status=eq.completed&is_saved=eq.true&id=in.${asIn(ids)}`);
+      const scopedReadingIds = (readings || []).map((reading) => reading.id);
+      const positions = scopedReadingIds.length
+        ? await this.request(`reading_positions?select=reading_id,position_number,card_id,orientation,reflection&reading_id=in.${asIn(scopedReadingIds)}`)
+        : [];
       const catalogIds = [...new Set((readings || []).map((reading) => reading.catalog_version_id))];
       const cardIds = [...new Set((positions || []).map((position) => position.card_id))];
-      const [cards, catalogVersions] = catalogIds.length
+      const spreadKeys = [...new Map((readings || []).map((reading) => [`${reading.catalog_version_id}:${reading.spread_id}`, reading])).values()];
+      const [cards, catalogVersions, positionLabelsBySpread] = catalogIds.length
         ? await Promise.all([
           cardIds.length
             ? this.request(`cards?select=catalog_version_id,card_id,official_name,editorial_title,keywords,force_text,reversed_text,cultural_attributes&catalog_version_id=in.${asIn(catalogIds)}&card_id=in.${asIn(cardIds)}`)
             : Promise.resolve([]),
-          this.request(`catalog_versions?select=id,version&id=in.${asIn(catalogIds)}`)
+          this.request(`catalog_versions?select=id,version&id=in.${asIn(catalogIds)}`),
+          Promise.all(spreadKeys.map((reading) => this.request(`spread_positions?select=catalog_version_id,spread_id,position_number,position_key,label&catalog_version_id=eq.${reading.catalog_version_id}&spread_id=eq.${encodeURIComponent(reading.spread_id)}&order=position_number.asc`)))
         ])
-        : [[], []];
+        : [[], [], []];
+      const positionLabels = positionLabelsBySpread.flat();
       for (const reading of readings || []) {
         const readingPositions = (positions || []).filter((position) => position.reading_id === reading.id).sort((a, b) => a.position_number - b.position_number).map((position) => {
           const card = (cards || []).find((item) => item.catalog_version_id === reading.catalog_version_id && item.card_id === position.card_id);
           const editorial = card?.cultural_attributes || {};
+          const spreadPosition = positionLabels.find((item) => item.catalog_version_id === reading.catalog_version_id && item.spread_id === reading.spread_id && item.position_number === position.position_number);
           return {
             position: position.position_number,
+            positionKey: spreadPosition?.position_key || null,
+            positionLabel: spreadPosition?.label || null,
             cardId: position.card_id,
             orientation: position.orientation,
             meaningLabel: position.orientation === 'reversed'
