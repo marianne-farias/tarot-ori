@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Confirmações pendentes · Tarot Ori</title>
+    <style>
+      :root{color-scheme:light;--ink:#51483e;--muted:#786d61;--line:#ddcfb8;--accent:#a96843;--paper:#fffdf8;--cream:#f5f0e6}
+      *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.55 Arial,sans-serif}
+      main{width:min(100% - 32px,860px);margin:36px auto;padding:32px;background:var(--paper);border:1px solid var(--line);border-radius:16px}
+      .eyebrow{color:var(--accent);font-size:12px;letter-spacing:.18em;text-transform:uppercase}h1,h2{font-family:Georgia,'Times New Roman',serif;font-weight:400}h1{font-size:clamp(32px,6vw,48px);line-height:1.1;margin:8px 0 16px}h2{font-size:25px;margin:28px 0 8px}p{color:var(--muted)}
+      .status{padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:#f8f2e8}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0}.stat{padding:14px;border:1px solid var(--line);border-radius:10px;text-align:center}.stat strong{display:block;font-size:24px;color:var(--ink)}.stat span{font-size:12px;color:var(--muted)}
+      .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}button,input{font:inherit}button{border:1px solid var(--line);border-radius:30px;padding:13px 20px;background:transparent;color:var(--ink);cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);color:#fff}button:disabled{opacity:.48;cursor:not-allowed}.field{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.field label{display:grid;gap:6px;flex:1;min-width:220px;color:var(--muted);font-size:14px}.field input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}.message{min-height:26px;margin-top:16px;font-size:14px}.note{padding-top:16px;border-top:1px solid var(--line);font-size:13px}
+      .preview{padding:22px;border:1px solid var(--line);border-radius:10px;background:#f8f2e8}.preview p{color:var(--ink);margin:0 0 14px}.preview a{display:inline-block;padding:12px 20px;border-radius:30px;background:var(--accent);color:white;text-decoration:none}
+      @media(max-width:600px){main{margin:16px auto;padding:22px 18px}.stats{grid-template-columns:repeat(2,1fr)}.actions{flex-direction:column}button{width:100%}}
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Acesso interno · Trinca Studio</p>
+      <h1>Confirmações pendentes</h1>
+      <p>Envio para quem criou uma conta no Tarot Ori e ainda não confirmou o e-mail. Contas confirmadas e contatos apenas da lista de espera ficam fora do disparo.</p>
+      <div class="status" id="status" role="status">Carregando a prévia…</div>
+      <div class="stats" aria-live="polite">
+        <div class="stat"><strong id="eligible">—</strong><span>contas elegíveis</span></div>
+        <div class="stat"><strong id="pending">—</strong><span>pendentes</span></div>
+        <div class="stat"><strong id="sent">—</strong><span>enviados</span></div>
+        <div class="stat"><strong id="failed">—</strong><span>falhas</span></div>
+        <div class="stat"><strong id="uncertain">—</strong><span>resultado incerto</span></div>
+        <div class="stat"><strong id="skipped">—</strong><span>ignorados</span></div>
+      </div>
+      <div class="field">
+        <label for="test-email">Enviar um teste para
+          <input id="test-email" type="email" autocomplete="email" placeholder="seu@email.com">
+        </label>
+        <button id="send-test">Enviar teste</button>
+      </div>
+      <div class="actions">
+        <button id="refresh">Atualizar prévia</button>
+        <button class="primary" id="send" disabled>Enviar próximo lote de até 10</button>
+      </div>
+      <p class="message" id="message" role="status" aria-live="polite"></p>
+      <h2>Prévia do e-mail</h2>
+      <iframe id="email-preview" title="Prévia do e-mail" sandbox="" style="width:100%;height:1000px;border:1px solid var(--line);border-radius:10px;background:var(--cream)"></iframe>
+      <p class="note">O sistema registra cada destinatário e o resultado informado pelo Resend. Lotes limitados a 10 mensagens. Se o resultado de um envio for incerto, o disparo pausa para evitar duplicidade. O envio de teste não altera os números do disparo.</p>
+    </main>
+    <script>
+      const statusBox=document.querySelector('#status');
+      const message=document.querySelector('#message');
+      const sendButton=document.querySelector('#send');
+      let busy=false,lastStats=null;
+      function number(value){return Number(value||0).toLocaleString('pt-BR')}
+      function showStats(stats={}){lastStats=stats;for(const key of ['eligible','pending','sent','failed','uncertain','skipped'])document.querySelector(`#${key}`).textContent=number(stats[key]);}
+      async function request(action,extra={}){
+        if(busy)return;
+        busy=true;sendButton.disabled=true;document.querySelector('#refresh').disabled=true;document.querySelector('#send-test').disabled=true;
+        message.textContent=action==='send'?'Enviando o lote…':action==='test'?'Enviando o teste…':'Atualizando a prévia…';
+        try{
+          const response=await fetch('/api/internal/confirmation-reminder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});
+          const result=await response.json();
+          if(!response.ok||!result.ok){if(result.stats)showStats(result.stats);throw Error(result.code||'Não foi possível concluir a solicitação.');}
+          if(result.stats)showStats(result.stats);
+          if(result.email)document.querySelector('#email-preview').srcdoc=result.email.html;
+          if(action==='test')message.textContent='Teste enviado. Confira a caixa de entrada.';
+          else if(result.batch)message.textContent=`Lote processado: ${number(result.batch.sentNow)} enviados, ${number(result.batch.failedNow)} falhas e ${number(result.batch.uncertainNow)} resultados incertos.`;
+          else message.textContent='Prévia atualizada. Nenhum e-mail do disparo foi enviado.';
+          statusBox.textContent=`Contas sem confirmação elegíveis: ${number(lastStats?.eligible)}. O disparo não inclui contatos apenas da lista de espera.`;
+          sendButton.disabled=Number(lastStats?.pending||0)===0||Number(lastStats?.uncertain||0)>0;
+        }catch(error){message.textContent=error.message||'Não foi possível concluir a solicitação.';}
+        finally{busy=false;document.querySelector('#refresh').disabled=false;document.querySelector('#send-test').disabled=false;}
+      }
+      document.querySelector('#refresh').addEventListener('click',()=>request('preview'));
+      document.querySelector('#send-test').addEventListener('click',()=>request('test',{email:document.querySelector('#test-email').value}));
+      sendButton.addEventListener('click',()=>{if(window.confirm('Enviar até 10 lembretes para contas ainda sem confirmação?'))request('send')});
+      request('preview');
+    </script>
+  </body>
+</html>

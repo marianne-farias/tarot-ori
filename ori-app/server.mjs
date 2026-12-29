@@ -2,6 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { confirmationReminderEmail, createConfirmationReminderSender } from './lib/confirmation-reminder.mjs';
 
 const root = process.cwd();
 const sharedRoot = path.resolve(root, '..', 'shared');
@@ -17,6 +18,18 @@ const supabaseServiceRoleKey = process.env.SUPABASE_SECRET_KEY?.trim() || proces
 const sheetsWebhookUrl = process.env.WAITLIST_GOOGLE_SHEETS_WEBHOOK_URL?.trim() || '';
 const resendApiKey = process.env.RESEND_API_KEY?.trim() || '';
 const resendFromEmail = process.env.RESEND_FROM_EMAIL?.trim() || '';
+const confirmationReminders = createConfirmationReminderSender({
+  rpc: (name, body) => supabaseAdmin(`rpc/${name}`, {method:'POST',body:JSON.stringify(body)}),
+  async getUser(id) {
+    const response = await fetch(`${supabaseUrl}/auth/v1/admin/users/${encodeURIComponent(id)}`, {
+      headers:{apikey:supabaseServiceRoleKey,Authorization:`Bearer ${supabaseServiceRoleKey}`},signal:AbortSignal.timeout(15000)
+    });
+    if(response.status===404)return null;
+    if(!response.ok)throw Error(`supabase_auth_${response.status}`);
+    return response.json();
+  },
+  apiKey:resendApiKey,from:resendFromEmail,appUrl:publicAppUrl
+});
 const launchCampaignSlug = 'jornada-2027';
 const internalCookieName = 'tarot_ori_internal_access';
 const requestBuckets = new Map();
@@ -542,6 +555,29 @@ http
         if (!hasInternalAccess(req)) return renderInternalAccess(res);
         const body = await readFile(path.resolve(root, 'campaign-intentions-2027.html'));
         return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
+      }
+      if (pathname === '/internal/confirmation-reminder' && req.method === 'GET') {
+        if (!hasInternalAccess(req)) return renderInternalAccess(res);
+        const body = await readFile(path.resolve(root, 'confirmation-reminder.html'));
+        return send(res, 200, body, {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+      }
+      if (pathname === '/api/internal/confirmation-reminder' && req.method === 'POST') {
+        if (!hasInternalAccess(req) || !sameOriginRequest(req)) return sendJson(res,403,{ok:false,code:'internal_access_required'});
+        const body = JSON.parse(await readBody(req)||'{}');
+        try {
+          if(body.action==='preview')return sendJson(res,200,{ok:true,stats:await confirmationReminders.stats(),email:confirmationReminderEmail({name:'[nome]'},publicAppUrl)});
+          if(body.action==='test')return sendJson(res,200,{ok:true,...await confirmationReminders.test(body.email)});
+          if(body.action==='send') {
+            const before=await confirmationReminders.stats();
+            if(Number(before?.uncertain||0)>0)return sendJson(res,409,{ok:false,code:'confirmation_delivery_requires_review',stats:before});
+            const batch=await confirmationReminders.batch(10);
+            return sendJson(res,200,{ok:true,batch,stats:await confirmationReminders.stats()});
+          }
+          return sendJson(res,400,{ok:false,code:'invalid_action'});
+        } catch(error) {
+          console.error('[confirmation-reminder] Request failed:',error?.message||'request_failed');
+          return sendJson(res,503,{ok:false,code:error?.message||'confirmation_reminder_unavailable'});
+        }
       }
       if (pathname === '/api/internal/campaign-invite' && req.method === 'POST') {
         if (!hasInternalAccess(req) || !sameOriginRequest(req)) return sendJson(res, 403, {ok: false, code: 'internal_access_required'});
