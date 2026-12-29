@@ -41,7 +41,7 @@ export function campaignPhase(campaign = DEFAULT_CAMPAIGN_CONFIG, now = new Date
 
 export function isCampaignOpen(campaign = DEFAULT_CAMPAIGN_CONFIG, now = new Date()) {
   const phase = campaignPhase(campaign, now);
-  return ['prelaunch', 'activation', 'analysis', 'retention'].includes(phase);
+  return ['prelaunch', 'activation', 'analysis', 'closing', 'retention'].includes(phase);
 }
 
 export function campaignSlug(campaign = DEFAULT_CAMPAIGN_CONFIG, now = new Date()) {

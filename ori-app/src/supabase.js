@@ -400,6 +400,14 @@ export async function getCampaignJourneyReports(campaignSlug) {
     .order('created_at', { ascending: false });
 }
 
+export async function createCampaignClosingSession(slug, includeIntention = true) {
+  const supabase = await getClient();
+  return supabase.rpc('create_campaign_closing_session', {
+    p_campaign_slug: slug,
+    p_include_intention: includeIntention
+  });
+}
+
 export async function createReadingSession(spreadId, intention = '') {
   const supabase = await getClient();
   return supabase.rpc('create_reading_session', {

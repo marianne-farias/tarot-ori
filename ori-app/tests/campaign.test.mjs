@@ -26,3 +26,11 @@ test('campaign can be disabled without changing saved product data', () => {
   assert.equal(campaignSlug(paused, new Date('2026-12-22T12:00:00-03:00')), null);
   assert.equal(campaignPhase({ ...active, status: 'ended' }, new Date('2026-12-22T12:00:00-03:00')), 'ended');
 });
+
+test('closing opens at midnight in Sao Paulo and leaves the closing phase on January 1', () => {
+  assert.equal(campaignPhase(active, new Date('2026-12-30T02:59:59Z')), 'analysis');
+  assert.equal(campaignPhase(active, new Date('2026-12-30T03:00:00Z')), 'closing');
+  assert.equal(campaignSlug(active, new Date('2026-12-30T03:00:00Z')), 'jornada-2027');
+  assert.equal(campaignPhase(active, new Date('2027-01-01T02:59:59Z')), 'closing');
+  assert.equal(campaignPhase(active, new Date('2027-01-01T03:00:00Z')), 'retention');
+});

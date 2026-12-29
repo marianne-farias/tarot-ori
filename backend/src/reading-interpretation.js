@@ -1,7 +1,7 @@
 import { fetchOpenAIWithRetry } from './openai-retry.js';
 import { extractOpenAIResponseText } from './openai-response.js';
 
-export const READING_INTERPRETATION_PROMPT_VERSION = 'reading-interpretation-v10';
+export const READING_INTERPRETATION_PROMPT_VERSION = 'reading-interpretation-v11';
 
 const spreadProfiles = {
   daily: {
@@ -165,6 +165,13 @@ ${profile.synthesis}
 Devolva apenas o objeto no formato exigido.`,
     context: {
       question: reading.intention || null,
+      ...(String(reading.intention || '').startsWith('Fechamento de 2026:') ? {
+        campaign_closing: {
+          year_ending: 2026,
+          year_starting: 2027,
+          guidance: 'Faça uma leitura integrada de encerramento pela Jornada do Ori, em sete posições. Conecte onde a pessoa está, o que deixar, o que aprender, o que precisa nascer, o que a fortalece, o próximo passo e o propósito da travessia. Respeite as funções das posições recebidas, sem listar sete definições isoladas. A intenção, quando fornecida na pergunta, é um desejo da pessoa, não uma promessa de realização. Mostre como o conjunto ilumina esse desejo sem prever 2027. Não invente experiências anteriores.'
+        }
+      } : {}),
       catalog_version: reading.catalogVersion || reading.catalogVersionId || null,
       spread: { id: spread.id || null, name: spread.name, purpose: spread.purpose, positions: spread.positions },
       spread_profile: {
