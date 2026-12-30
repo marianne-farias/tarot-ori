@@ -4,7 +4,8 @@ const authFlowApi=await import('./supabase.js');
 import {STORAGE_KEY,freshState,localDate,drawCards,drawOrientations,escapeHTML as esc,loadState,validateState as validateStateCore} from '../shared/core.js';
 import {icon} from './icons.js';
 import {prepareReadingSession} from './reading-session-flow.js';
-import {admitJourneyQuestion,cancelOriPlusSubscription,createDiaryEntry,createOriPlusCheckout,createReadingSession,deleteDiaryEntry,exportAccountData,fetchAccount,fetchBillingStatus,fetchCampaignConfig,fetchPublishedCardCatalog,fetchSavedReadings,getCampaignJourneyReports,getCampaignParticipant,getCurrentSession,getJourneyQuestion,getLatestJourneyQuotaReservation,getJourneyReport,getLatestJourneyReport,getReadingSession,importLegacyReading,joinCampaign,readableAuthError,readableReadingError,requestAccountDeletion,requestJourneyReport,saveFirstListening,saveJourneyConsent,saveProfile,sendAccessCode,signOut,subscribeToAuthChanges,supabaseConfigured,syncPersonalState,tagReadingCampaign,updateDiaryEntry,verifyAccessCode,revealReadingPosition,setReadingSaved,billingApiUrl} from './supabase.js';
+import {pollReadingStatus,waitForVisiblePage} from './reading-polling.js';
+import {admitJourneyQuestion,cancelOriPlusSubscription,createDiaryEntry,createOriPlusCheckout,createReadingSession,deleteDiaryEntry,exportAccountData,fetchAccount,fetchBillingStatus,fetchCampaignConfig,fetchPublishedCardCatalog,fetchSavedReadings,getReadingInterpretationStatus,getJourneyReportStatus,getCampaignJourneyReports,getCampaignParticipant,getCurrentSession,getJourneyQuestion,getLatestJourneyQuotaReservation,getJourneyReport,getLatestJourneyReport,getReadingSession,importLegacyReading,joinCampaign,readableAuthError,readableReadingError,requestAccountDeletion,requestJourneyReport,saveFirstListening,saveJourneyConsent,saveProfile,sendAccessCode,signOut,subscribeToAuthChanges,supabaseConfigured,syncPersonalState,tagReadingCampaign,updateDiaryEntry,verifyAccessCode,revealReadingPosition,setReadingSaved,billingApiUrl} from './supabase.js';
 const app=document.querySelector('#app');
 const spreads=mvpSpreads;
 const allSpreads=[...mvpSpreads,...legacySpreads];
@@ -349,8 +350,40 @@ function campaignReportPage(){
   return shell(`${main}${previewTestAction}${campaignReportHistoryMarkup()}`,'campaign/readings');
 }
 function campaignReportIsPending(){return Boolean(campaignReportAccess&&['pending','processing'].includes(campaignReportAccess.status));}
-function scheduleCampaignReportPoll(delay=4000){clearTimeout(campaignReportPollTimer);campaignReportPollTimer=setTimeout(()=>{campaignReportLoaded=false;void loadCampaignReport();},delay);}
-async function loadCampaignReport(){if(campaignReportBusy||campaignReportLoaded||!authSession||!campaignConfig.slug)return;const userId=authSession.user?.id;if(campaignReportsUserId!==userId){campaignReports=[];campaignReport=null;campaignReportAccess=null;campaignReportsUserId=userId;}campaignReportBusy=true;try{const {data,error}=await getCampaignJourneyReports(campaignConfig.slug);if(error)throw error;campaignReports=data||[];const requested=campaignReportAccess?.report_id?campaignReports.find(item=>item.id===campaignReportAccess.report_id):null;if(requested){campaignReportAccess={...campaignReportAccess,status:requested.status};campaignReport=requested;}else campaignReport=campaignReport?campaignReports.find(item=>item.id===campaignReport.id)||campaignReports[0]||null:campaignReports[0]||null;campaignReportLoaded=true;}catch{campaignReportLoaded=true;campaignReports=[];}finally{campaignReportBusy=false;render();if(campaignReportIsPending()||campaignReports.some(item=>['pending','processing'].includes(item.status)))scheduleCampaignReportPoll(4000);}}
+function scheduleCampaignReportPoll(delay=4000){clearTimeout(campaignReportPollTimer);campaignReportPollTimer=setTimeout(async()=>{const userId=authSession?.user?.id;await waitForVisiblePage();if(!userId||authSession?.user?.id!==userId)return;campaignReportLoaded=false;void loadCampaignReport();},delay);}
+async function loadCampaignReport(){
+  if(campaignReportBusy||campaignReportLoaded||!authSession||!campaignConfig.slug)return;
+  if(document.hidden){scheduleCampaignReportPoll();return;}
+  const userId=authSession.user?.id;
+  if(campaignReportsUserId!==userId){campaignReports=[];campaignReport=null;campaignReportAccess=null;campaignReportsUserId=userId;}
+  campaignReportBusy=true;
+  try{
+    const pending=campaignReports.filter(item=>['pending','processing'].includes(item.status));
+    let reload=!pending.length;
+    if(pending.length){
+      const statuses=await Promise.all(pending.map(item=>getJourneyReportStatus(item.id)));
+      if(statuses.some(result=>result.error||!result.data))throw Error('report_status_unavailable');
+      if(authSession?.user?.id!==userId)return;
+      reload=statuses.some(result=>!['pending','processing'].includes(result.data.status));
+      if(!reload){for(const result of statuses){const item=campaignReports.find(report=>report.id===result.data.id);if(item)item.status=result.data.status;}}
+    }
+    if(reload){
+      const {data,error}=await getCampaignJourneyReports(campaignConfig.slug);
+      if(error)throw error;
+      if(authSession?.user?.id!==userId)return;
+      campaignReports=data||[];
+    }
+    const requested=campaignReportAccess?.report_id?campaignReports.find(item=>item.id===campaignReportAccess.report_id):null;
+    if(requested){campaignReportAccess={...campaignReportAccess,status:requested.status};campaignReport=requested;}
+    else campaignReport=campaignReport?campaignReports.find(item=>item.id===campaignReport.id)||campaignReports[0]||null:campaignReports[0]||null;
+    campaignReportLoaded=true;
+  }catch{campaignReportLoaded=true;}
+  finally{
+    campaignReportBusy=false;render();
+    if(campaignReportIsPending()||campaignReports.some(item=>['pending','processing'].includes(item.status)))scheduleCampaignReportPoll(4000);
+  }
+}
+
 async function requestCampaignReport(){if(campaignReportBusy)return;campaignReportBusy=true;campaignReportLoaded=false;campaignReportAccess={status:'pending',report_id:null};navigate('campaign/report');try{const {data,error}=await requestJourneyReport('campaign',campaignConfig.slug);if(error)throw error;const row=firstRow(data);if(!row)throw Error('report_not_created');campaignReportAccess=row;if(row.report_id){const {data:reports,error:reportsError}=await getCampaignJourneyReports(campaignConfig.slug);if(reportsError)throw reportsError;campaignReports=reports||[];const requested=campaignReports.find(item=>item.id===row.report_id);if(requested){campaignReportAccess={...row,status:requested.status};campaignReport=requested;}}campaignReportLoaded=true;}catch(error){campaignReportAccess=null;console.error('[Tarot Ori] Falha ao solicitar leitura da campanha.',{code:error?.code,message:error?.message});navigate('campaign/readings');toast('Não foi possível iniciar a leitura agora. Tente novamente em instantes.');}finally{campaignReportBusy=false;render();if(campaignReportIsPending()||campaignReports.some(item=>['pending','processing'].includes(item.status)))scheduleCampaignReportPoll(1500);}}app.addEventListener('click',event=>{const button=event.target.closest('[data-action="campaign-report-select"]');if(!button)return;event.preventDefault();campaignReport=campaignReports.find(item=>item.id===button.dataset.id)||campaignReport;render();});
 app.addEventListener('click',e=>{const button=e.target.closest('[data-action="request-campaign-report"]');if(!button)return;e.preventDefault();void requestCampaignReport();});
 app.addEventListener('click',e=>{const button=e.target.closest('[data-action="campaign-preview-create-analysis-source"]');if(!button||internalCampaignPreview()!=='analysis'||!supabaseConfigured||!authSession)return;e.preventDefault();e.stopImmediatePropagation();if(!campaignParticipant||campaignParticipant.campaign_slug!==campaignConfig.slug){toast('Entre primeiro na campanha de prévia da Trinca.');return;}if(draw?.serverSessionId&&!draw.saved){navigate('draw');return;}draw={spread:'past-present-path',question:'O que meu percurso neste ciclo pode me ajudar a reconhecer?',cards:null,orientations:[],revealed:[],serverPending:true,campaignSlug:campaignConfig.slug};savePending();navigate('draw');void startServerReading();});
@@ -764,26 +797,28 @@ function readingInterpretationMarkup(reading){
   return `<section class="reading-interpretation"><p class="eyebrow">SUA LEITURA</p><h2>${title}</h2>${synthesis}${legacyMarkup}${positionsMarkup?`<div class="interpretation-card-notes"><p class="eyebrow">AS CARTAS NESTA LEITURA</p>${positionsMarkup}</div>`:''}${reflection}${support}${practice}${result.limitations?`<p class="quiet-note">${esc(result.limitations)}</p>`:''}</section>`;
 }
 async function pollReadingInterpretation(reading){
-  const sessionId=reading?.remoteSessionId;
-  if(!sessionId||readingInterpretationPolls.has(sessionId)||!authSession)return;
+  const sessionId=reading?.remoteSessionId,userId=authSession?.user?.id;
+  if(!sessionId||readingInterpretationPolls.has(sessionId)||!userId)return;
   readingInterpretationPolls.add(sessionId);
   try{
-    for(let attempt=0;attempt<30;attempt++){
-      await new Promise(resolve=>setTimeout(resolve,3000));
-      const {data,error}=await getReadingSession(sessionId);
-      if(error)break;
-      const row=firstRow(data);
-      if(!row)break;
-      const current=state.readings.find(item=>item.remoteSessionId===sessionId);
-      if(!current)break;
-      current.interpretationStatus=row.interpretation_status||'not_requested';
-      current.interpretation=row.interpretation||null;
-      commit();
-      if(route()===`reading/${current.id}`)render();
-      if(!['pending','processing'].includes(current.interpretationStatus))break;
-    }
-  }finally{readingInterpretationPolls.delete(sessionId);}
+    await pollReadingStatus({
+      getStatus:()=>getReadingInterpretationStatus(sessionId),
+      getFull:()=>getReadingSession(sessionId),
+      isActive:()=>authSession?.user?.id===userId&&route().split('?')[0]===`reading/${reading.id}`,
+      apply(row){
+        const current=state.readings.find(item=>item.remoteSessionId===sessionId);
+        if(!current)return;
+        const changed=current.interpretationStatus!==row.interpretation_status;
+        current.interpretationStatus=row.interpretation_status||'not_requested';
+        if(Object.hasOwn(row,'interpretation'))current.interpretation=row.interpretation||null;
+        commit();
+        if(changed||row.interpretation)render();
+      }
+    });
+  }catch(error){console.warn('[Tarot Ori] Reading status temporarily unavailable.',{code:error?.code});}
+  finally{readingInterpretationPolls.delete(sessionId);}
 }
+
 const readingPageBeforeAiInterpretation=readingPage;
 let readingAwaitingAiSessionId=null;
 function readingPreparingPage(){return shell(`${heading('SUA TIRAGEM','Sua leitura está sendo preparada.','Assim que estiver pronta, você poderá ver as cartas em diálogo com o que trouxe.')}<section class="journey-status reading-preparing" aria-live="polite"><span class="loading-orbit">✦</span><p>Um momento de escuta.</p><small>Você pode voltar depois; sua leitura continuará sendo preparada.</small></section>`,'read');}

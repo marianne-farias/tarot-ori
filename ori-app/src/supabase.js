@@ -13,22 +13,14 @@ export async function fetchCampaignConfig(slug = 'jornada-2027') {
 }
 
 export async function fetchPublishedCardCatalog() {
-  const supabase = await getClient();
-  const { data: version, error: versionError } = await supabase.from('catalog_versions')
-    .select('id,version,status,published_at')
-    .eq('status', 'published')
-    .order('published_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (versionError) return { data: null, error: versionError };
-  if (!version) return { data: [], error: null };
-
-  const { data, error } = await supabase.from('cards')
-    .select('card_id,number,official_name,cycle,editorial_title,keywords,force_text,reversed_text,cultural_attributes,art_path,editorial_status')
-    .eq('catalog_version_id', version.id)
-    .eq('editorial_status', 'approved')
-    .order('number', { ascending: true });
-  if (error) return { data: null, error };
+  let version,data;
+  try {
+    const response=await fetch('/api/catalog',{credentials:'omit',signal:AbortSignal.timeout(15000)});
+    if(!response.ok)throw Error('catalog_unavailable');
+    const payload=await response.json();version=payload.version;data=payload.cards;
+    if(!version)return {data:[],error:null};
+    if(!Array.isArray(data))throw Error('invalid_catalog');
+  } catch(error){return {data:null,error};}
 
   return {
     data: (data || []).map(row => {
@@ -419,6 +411,16 @@ export async function createReadingSession(spreadId, intention = '') {
 export async function getReadingSession(sessionId) {
   const supabase = await getClient();
   return supabase.rpc('get_reading_session', { p_session_id: sessionId });
+}
+
+export async function getReadingInterpretationStatus(sessionId) {
+  const supabase=await getClient();
+  return supabase.from('reading_sessions').select('id,interpretation_status').eq('id',sessionId).maybeSingle();
+}
+
+export async function getJourneyReportStatus(reportId) {
+  const supabase=await getClient();
+  return supabase.from('journey_reports').select('id,status').eq('id',reportId).maybeSingle();
 }
 
 export async function fetchSavedReadings(limit = 50) {

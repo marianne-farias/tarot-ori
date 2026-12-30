@@ -1,4 +1,5 @@
 import { pathToFileURL } from 'node:url';
+import { createWorkerCoordinator, repositoryForClaimedJob } from './worker-coordinator.js';
 import { OpenAIJourneyProvider } from './openai-journey.js';
 import { OpenAIJourneyReportProvider } from './openai-journey-report.js';
 import { OpenAIReadingInterpretationProvider, processReadingInterpretation, READING_INTERPRETATION_PROMPT_VERSION } from './reading-interpretation.js';
@@ -9,7 +10,6 @@ import { SupabaseWorkerRepository } from './supabase-worker.js';
 const pollIntervalMs = Number(process.env.WORKER_POLL_INTERVAL_MS || 5000);
 const requestedConcurrency = Number(process.env.WORKER_CONCURRENCY || 10);
 const workerConcurrency = Number.isFinite(requestedConcurrency) ? Math.min(10, Math.max(1, requestedConcurrency)) : 10;
-const interactiveWorkerSlots = Math.max(1, Math.min(workerConcurrency - 1, Math.floor(workerConcurrency * 0.8)));
 const once = process.argv.includes('--once');
 
 export async function runWorkerOnce({ repository = new SupabaseWorkerRepository(), provider = new OpenAIJourneyProvider(), reportProvider = new OpenAIJourneyReportProvider(), readingProvider = new OpenAIReadingInterpretationProvider(), lane = 'all' } = {}) {
@@ -130,29 +130,35 @@ export async function runWorkerOnce({ repository = new SupabaseWorkerRepository(
   return { status: 'idle' };
 }
 
-export async function startWorker({ once = process.argv.includes('--once') } = {}) {
-  const runOnce = async (workerSlot = 1, lane = 'all') => {
-    const startedAt = Date.now();
-    const result = await runWorkerOnce({ lane });
-    if (result.status !== 'idle') console.log(JSON.stringify({ ...result, workerSlot, processingMs: Date.now() - startedAt }));
-    return result;
+export async function startWorker({ once = process.argv.includes('--once'), repository = new SupabaseWorkerRepository(), concurrency = workerConcurrency, signal } = {}) {
+  if (once) return runWorkerOnce({repository});
+  const errorTimes=new Map();
+  const reportError=error=>{
+    const errorCode=error.code||error.message||'worker_loop_failed';
+    const previous=errorTimes.get(errorCode)||0;
+    if(Date.now()-previous>=60000){console.error(JSON.stringify({type:'worker_error',errorCode}));errorTimes.set(errorCode,Date.now());}
   };
-
-  if (once) return runOnce();
-
-  await Promise.all(Array.from({ length: workerConcurrency }, async (_, index) => {
-    const workerSlot = index + 1;
-    const lane = workerSlot <= interactiveWorkerSlots ? 'interactive' : 'background';
-    while (true) {
-      try {
-        const result = await runOnce(workerSlot, lane);
-        if (result.status === 'idle') await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
-      } catch (error) {
-        console.error(JSON.stringify({ type: 'worker_error', workerSlot, errorCode: error.code || 'worker_loop_failed' }));
-        await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
-      }
+  const coordinator=createWorkerCoordinator({
+    concurrency,pollIntervalMs,maxIdleIntervalMs:Number(process.env.WORKER_MAX_IDLE_INTERVAL_MS||10000),
+    claim:slots=>repository.claimWorkerJobs(slots),
+    async process(job){
+      const startedAt=Date.now();
+      const result=await runWorkerOnce({repository:repositoryForClaimedJob(repository,job),lane:job.lane});
+      if(result.status!=='idle')console.log(JSON.stringify({...result,lane:job.lane,processingMs:Date.now()-startedAt}));
+    },
+    onError:reportError
+  });
+  let failures=0;
+  while(!signal?.aborted){
+    try{
+      const state=await coordinator.tick();failures=0;
+      if(!state.claimed)await coordinator.wait(state.full?0:state.waitMs);
+    }catch(error){
+      reportError(error);failures++;
+      await new Promise(resolve=>setTimeout(resolve,Math.min(60000,Math.max(1000,pollIntervalMs)*2**Math.min(4,failures-1))));
     }
-  }));
+  }
+  await coordinator.drain();
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {

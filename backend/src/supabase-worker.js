@@ -56,6 +56,11 @@ export class SupabaseWorkerRepository {
     return Array.isArray(rows) ? rows[0] || null : rows;
   }
 
+  async claimWorkerJobs({interactive=0,background=0,all=0},workerId=randomUUID()) {
+    const rows=await this.rpc('claim_worker_jobs',{p_interactive_limit:interactive,p_background_limit:background,p_shared_limit:all,p_worker_id:workerId});
+    return Array.isArray(rows)?rows:[];
+  }
+
   async claimJourneyReportJob(workerId = randomUUID()) {
     const rows = await this.rpc('claim_journey_report_job', { p_worker_id: workerId });
     return Array.isArray(rows) ? rows[0] || null : rows;

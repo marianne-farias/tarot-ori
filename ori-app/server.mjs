@@ -2,6 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {createPublicCatalogCache} from './lib/public-catalog-cache.mjs';
 import { confirmationReminderEmail, createConfirmationReminderSender } from './lib/confirmation-reminder.mjs';
 
 const root = process.cwd();
@@ -18,6 +19,13 @@ const supabaseServiceRoleKey = process.env.SUPABASE_SECRET_KEY?.trim() || proces
 const sheetsWebhookUrl = process.env.WAITLIST_GOOGLE_SHEETS_WEBHOOK_URL?.trim() || '';
 const resendApiKey = process.env.RESEND_API_KEY?.trim() || '';
 const resendFromEmail = process.env.RESEND_FROM_EMAIL?.trim() || '';
+const publicCatalogCache=createPublicCatalogCache({
+  async loadVersion(){
+    const rows=await supabaseAdmin('catalog_versions?select=id,version,status,published_at&status=eq.published&order=published_at.desc&limit=1');
+    return rows?.[0]||null;
+  },
+  loadCards:id=>supabaseAdmin(`cards?select=card_id,number,official_name,cycle,editorial_title,keywords,force_text,reversed_text,cultural_attributes,art_path&catalog_version_id=eq.${encodeURIComponent(id)}&editorial_status=eq.approved&order=number.asc`)
+});
 const confirmationReminders = createConfirmationReminderSender({
   rpc: (name, body) => supabaseAdmin(`rpc/${name}`, {method:'POST',body:JSON.stringify(body)}),
   async getUser(id) {
@@ -516,6 +524,15 @@ http
       const pathname = decodeURIComponent(incomingUrl.pathname);
       if (pathname === '/capture-launch.html' && !['campaign', 'app'].includes(publicSiteMode)) {
         return send(res, 404, 'Not found', {'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store'});
+      }
+      if (pathname === '/api/catalog' && req.method === 'GET') {
+        try {
+          const catalog=await publicCatalogCache.get();
+          const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'public, max-age=60, s-maxage=60','ETag':catalog.etag};
+          return send(res,req.headers['if-none-match']===catalog.etag?304:200,req.headers['if-none-match']===catalog.etag?'':catalog.body,headers);
+        } catch {
+          return sendJson(res,503,{ok:false,code:'catalog_unavailable'});
+        }
       }
       if (pathname === '/health') {
         res.writeHead(200, {
