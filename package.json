@@ -2,6 +2,9 @@
   "name": "tarot-ori-workspace",
   "private": true,
   "type": "module",
+  "scripts": {
+    "billing": "node backend/src/server.mjs"
+  },
   "devDependencies": {
     "supabase": "^3.6.0"
   }

@@ -12,10 +12,12 @@ preparação aplica migrations, publica código ou altera o Railway automaticame
   `tarot-ori-data-pre-app-20261231.sql` (2.924.877 bytes).
 - Simulação conferiu exatamente as dez migrations comerciais. Aplicação com
   `db push --remote --include-all --yes` concluída com sucesso para os dez arquivos.
-- Código comercial ainda local; sem commit, push ou mudança de modo no Railway.
-- Próximo passo operacional: configurar as credenciais oficiais do billing e a
-  referência de modo. Manter as flags de vendas em `false` até publicar o código
-  revisado; a versão antiga não contém a proteção adicional por modo de site.
+- Código comercial enviado à `main` no commit `2cf701e`; site atualizado em modo
+  campanha. O primeiro deploy do billing falhou porque o contexto `/backend`
+  excluiu `shared/subscription-upgrades.js`. Nenhuma mudança para modo app realizada.
+- Correção preparada: serviço billing usa a raiz `/`, com configuração exclusiva
+  `/backend/railway-billing.toml` e comando `npm run billing`.
+- Manter as flags de vendas em `false` até conferir o novo deploy do billing.
 
 ## Comportamento da chave final
 
@@ -80,6 +82,20 @@ manter `PUBLIC_SITE_MODE=campaign`. As migrations e essa versão do código são
 pré-requisitos; apenas mudar a variável no código antigo não publica estas funções.
 
 ## 3. Configurar o serviço billing no Railway
+
+Em **Settings**, configurar somente o serviço billing:
+
+| Campo | Valor |
+| --- | --- |
+| Root Directory (Source) | `/` |
+| Config File Path | `/backend/railway-billing.toml` |
+| Start Command | `npm run billing` (definido no arquivo acima) |
+| Healthcheck Path | `/health` |
+
+O contexto deve conter `backend/` e `shared/`. Não usar `/backend` como raiz do
+billing: isso remove os módulos compartilhados e impede o servidor de iniciar.
+O arquivo `backend/railway.toml` continua destinado ao worker; não selecioná-lo
+para billing. A configuração do site e dos workers não muda nesta correção.
 
 As credenciais oficiais estão no arquivo local ignorado `backend/.env.production.local`.
 Copiar os valores diretamente para **Variables do serviço billing**. Não colocar
