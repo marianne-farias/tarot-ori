@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tarot Ori · Prévia dos planos</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/styles.css">
+  <style>
+    body{margin:0;background:var(--bg,#f4f0e8);color:var(--ink,#514c42)}
+    .preview-page{width:min(1120px,100%);margin:0 auto;padding:32px 24px 64px;box-sizing:border-box}
+    .preview-header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:40px}
+    .preview-header img{width:190px;height:auto}.preview-note{font-size:13px;color:var(--muted);max-width:340px}
+    .preview-page h1{font-family:var(--serif,OriSerif,Georgia,serif);font-size:clamp(32px,5vw,52px);font-weight:400;line-height:1.15;margin:12px 0 20px}
+    .preview-scenarios{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0}
+    .preview-scenarios .btn{min-height:48px;padding:10px 18px}
+    #selection{padding:16px 20px;border-left:3px solid var(--terra,#a56642);background:rgba(180,126,72,.08);margin:24px 0}
+    .preview-section{margin-top:44px}.preview-section h2{font-family:var(--serif,OriSerif,Georgia,serif);font-size:32px;font-weight:400;margin-bottom:20px}
+    .preview-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+    .preview-page table{width:100%;border-collapse:collapse;min-width:540px;background:rgba(255,255,255,.3)}
+    .preview-page th,.preview-page td{text-align:left;padding:14px 16px;border-bottom:1px solid var(--line);font-size:14px}
+    .preview-page th{font-weight:500}.preview-page tr:last-child td{border-bottom:0}
+    .preview-page .settings-panel{margin:0}.preview-page .billing-plans{margin-bottom:22px}
+    .preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}
+    .preview-grid table{min-width:0}
+    .preview-error{padding:28px;border:1px solid var(--line);border-radius:12px}
+    @media(max-width:650px){.preview-header{align-items:flex-start;flex-direction:column;margin-bottom:28px}.preview-grid{grid-template-columns:1fr}.preview-page{padding:24px 16px}.preview-scenarios{gap:8px}.preview-page td,.preview-page th{padding:12px}}
+  </style>
+</head>
+<body>
+  <main class="preview-page">
+    <header class="preview-header"><img src="/capture-assets/logo.png" alt="Tarot Ori"><p class="preview-note">Prévia local da Trinca. Os botões simulam a escolha do plano. Nenhuma cobrança é criada.</p></header>
+    <p class="eyebrow">SEU CAMINHO CONTINUA</p>
+    <h1>Escolha como continuar com o Ori.</h1>
+    <p>Compare os valores de lançamento, os preços regulares e os benefícios de cada plano.</p>
+    <nav class="preview-scenarios" aria-label="Cenários para teste">
+      <button class="btn primary" data-scenario="launch" aria-pressed="true">Janeiro · lançamento</button>
+      <button class="btn outline" data-scenario="regular" aria-pressed="false">Valores regulares</button>
+      <button class="btn outline" data-scenario="closed" aria-pressed="false">Vendas fechadas</button>
+      <button class="btn outline" data-scenario="error" aria-pressed="false">Falha na consulta</button>
+    </nav>
+    <div id="plans" aria-live="polite"></div>
+    <p id="selection" role="status" hidden></p>
+    <section id="benefits" class="preview-section"></section>
+    <div id="products" class="preview-grid preview-section"></div>
+  </main>
+  <script type="module">
+    import {renderBillingOffers} from '/src/billing-view.js';
+    import {escapeHTML as esc} from '/shared/html.js';
+    const money = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+    const plans = document.querySelector('#plans');
+    const selection = document.querySelector('#selection');
+    let catalog = null, requestId = 0;
+    const features = [
+      ['Carta do Dia','daily'],['Diário pessoal','diary'],['Histórico','history'],
+      ['Intenções','intentions'],['Reflexões','reflections'],['Tiragens especiais','special_spreads'],
+      ['Jornada de 3 dias','journey_three_days'],['Jornada semanal','journey_weekly'],
+      ['Jornada mensal','journey_monthly'],['Jornada trimestral','journey_quarterly'],
+      ['Jornada semestral','journey_semiannual'],['Jornada anual','journey_annual']
+    ];
+    async function load(scenario){
+      const current = ++requestId;
+      selection.hidden = true; plans.innerHTML = '<p role="status">Consultando os planos…</p>';
+      document.querySelector('#benefits').innerHTML=''; document.querySelector('#products').innerHTML='';
+      document.querySelectorAll('[data-scenario]').forEach(button=>{
+        const selected=button.dataset.scenario===scenario;
+        button.className=`btn ${selected?'primary':'outline'}`;button.setAttribute('aria-pressed',String(selected));
+      });
+      try{
+        const response=await fetch(`/api/catalog?scenario=${encodeURIComponent(scenario)}`);
+        if(!response.ok)throw Error('unavailable');
+        const result=await response.json();if(current!==requestId)return;catalog=result;
+        plans.innerHTML=renderBillingOffers(catalog);
+        if(catalog.plans.length){
+          const columns=[catalog.free,...catalog.plans];
+          document.querySelector('#benefits').innerHTML='<h2>O que está incluído</h2><div class="preview-table-wrap"><table><thead><tr><th>Funcionalidade</th><th>Free</th><th>Mensal</th><th>Semestral</th><th>Anual</th></tr></thead><tbody>'+features.map(([label,key])=>'<tr><td>'+esc(label)+'</td>'+columns.map(plan=>'<td>'+(plan.includedFeatures.includes(key)?'Incluído':'Avulso')+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+        }
+        document.querySelector('#products').innerHTML=[['spread','Tiragens avulsas'],['journey','Leituras da Jornada']].map(([kind,title])=>'<section><h2>'+title+'</h2><div class="preview-table-wrap"><table><thead><tr><th>Experiência</th><th>Valor</th></tr></thead><tbody>'+catalog.products.filter(p=>p.kind===kind).map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.amountCents?money.format(p.amountCents/100):'Gratuita')+'</td></tr>').join('')+'</tbody></table></div></section>').join('');
+      }catch{if(current!==requestId)return;catalog=null;plans.innerHTML='<div class="preview-error"><p>Não foi possível consultar os planos agora.</p><button class="btn outline" data-retry>Tentar novamente</button></div>';}
+    }
+    document.addEventListener('click',event=>{
+      const scenario=event.target.closest('[data-scenario]');if(scenario){void load(scenario.dataset.scenario);return;}
+      if(event.target.closest('[data-retry]')){void load('launch');return;}
+      const button=event.target.closest('[data-action="billing-checkout"]');if(!button)return;
+      const plan=catalog?.plans.find(p=>p.code===button.dataset.plan);if(!plan)return;
+      selection.textContent=`Você selecionou ${plan.name}, por ${money.format(plan.amountCents/100)} no período. Esta é uma simulação local; o pagamento ainda não está habilitado.`;
+      selection.hidden=false;selection.scrollIntoView({behavior:'smooth',block:'nearest'});
+    });
+    void load('launch');
+  </script>
+</body>
+</html>

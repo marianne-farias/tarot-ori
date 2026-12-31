@@ -2,6 +2,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {normalizeSiteMode,siteModeScript} from '../shared/site-mode.js';
 import {createPublicCatalogCache} from './lib/public-catalog-cache.mjs';
 import { confirmationReminderEmail, createConfirmationReminderSender } from './lib/confirmation-reminder.mjs';
 import {campaignClosingReminderEmail,createCampaignClosingReminderSender} from './lib/campaign-closing-reminder.mjs';
@@ -12,7 +13,7 @@ const sharedRoot = path.resolve(root, '..', 'shared');
 const port = Number(process.env.PORT || 4173);
 const host = process.env.HOST || '0.0.0.0';
 const requestedPublicSiteMode = process.env.PUBLIC_SITE_MODE?.trim().toLowerCase();
-const publicSiteMode = new Set(['capture', 'campaign', 'app']).has(requestedPublicSiteMode) ? requestedPublicSiteMode : 'capture';
+const publicSiteMode = normalizeSiteMode(requestedPublicSiteMode);
 const publicAppUrl = process.env.PUBLIC_APP_URL?.trim().replace(/\/$/, '') || 'https://tarotori.com.br';
 const internalPassword = process.env.TRINCA_PREVIEW_PASSWORD?.trim() || '';
 const internalSecret = process.env.TRINCA_PREVIEW_SECRET?.trim() || internalPassword;
@@ -171,6 +172,7 @@ function isPublicAppRoute(pathname) {
   if (pathname === '/login' || pathname === '/login/' || pathname.startsWith('/login/')) return true;
   if (pathname === '/campaign' || pathname.startsWith('/campaign/')) return true;
   if (!['campaign', 'app'].includes(publicSiteMode)) return false;
+  if (pathname === '/index.html') return true;
   const rootSegment = pathname.slice(1).split('/')[0];
   return appRouteRoots.has(rootSegment);
 }
@@ -770,11 +772,11 @@ http
       }
       if (pathname === '/trinca' || pathname === '/trinca/' || pathname.startsWith('/trinca/') || (pathname === '/index.html' && publicSiteMode === 'capture')) {
         if (!hasInternalAccess(req)) return renderInternalAccess(res, new URL(req.url, 'http://localhost').searchParams.get('error') || '');
-        const body = await readFile(path.resolve(root, 'index.html'));
+        const body = (await readFile(path.resolve(root, 'index.html'), 'utf8')).replace('<head>', '<head>'+siteModeScript(publicSiteMode));
         return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
       }
       if (isPublicAppRoute(pathname)) {
-        const body = await readFile(path.resolve(root, 'index.html'));
+        const body = (await readFile(path.resolve(root, 'index.html'), 'utf8')).replace('<head>', '<head>'+siteModeScript(publicSiteMode));
         return send(res, 200, body, {'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store'});
       }
       const file = resolveRequest(pathname);

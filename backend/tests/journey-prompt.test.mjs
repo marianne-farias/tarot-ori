@@ -54,8 +54,9 @@ test('question prompt contains the closed editorial contract', () => {
   const selected = selectJourneySources({ sources, consent: { granted: true, includeDiary: true, includeDreams: false, includeReadings: true, includeFirstListening: false } });
   const result = buildJourneyQuestionPrompt({ question: 'O que posso observar?', sources: selected });
   assert.equal(result.status, 'ready');
-  assert.equal(result.promptVersion, 'journey-daily-v2');
-  assert.match(result.system, /Não transforme O Axé em A Torre/);
+  assert.equal(result.promptVersion, 'journey-daily-v3');
+  assert.match(result.system, /Não associe cartas do Oráculo Ori a cartas do tarot tradicional/);
+  assert.match(result.system, /Quando há desequilíbrio/);
   assert.deepEqual(result.context.sources.map((source) => source.source_id), ['diary-1', 'reading-1']);
   assert.deepEqual(result.schema.required, ['summary', 'observations', 'hypotheses', 'changes', 'reflection_question', 'practice', 'limitations', 'source_versions']);
 });

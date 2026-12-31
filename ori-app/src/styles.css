@@ -1752,13 +1752,24 @@ main#main {
   font-size:13px
 }
 .oriplus-panel {
-  margin-top:20px;
+  margin-top:32px;
   border-color:rgba(180,126,72,.35);
   background:linear-gradient(135deg,rgba(255,251,241,.96),rgba(248,239,221,.88))
 }
+.refund-panel {
+  margin-top:32px;
+}
+.refund-payments {list-style:none;padding:0;margin:24px 0;display:grid;gap:24px}
+.refund-payments>li {padding:24px 0;border-top:1px solid var(--border,#ddd3c1);min-width:0}
+.refund-payments h3 {margin:0 0 12px}
+.refund-payments .btn {margin-top:12px;max-width:100%;white-space:normal}
+.refund-payments label {display:block;margin:16px 0 8px}
+.refund-payments textarea {width:100%;max-width:640px;min-height:80px;display:block}
+.refund-receipt {margin:24px 0;padding:20px;background:#eee5d5;border-radius:12px;overflow-wrap:anywhere}
+.refund-payments .local-note {overflow-wrap:anywhere}
 .billing-plans {
   display:grid;
-  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));
   gap:14px;
   margin-top:20px
 }
@@ -1783,6 +1794,8 @@ main#main {
   color:var(--muted);
   margin-bottom:8px
 }
+.billing-plan del {color:var(--muted);font-size:13px}
+.billing-plan .btn {margin-top:auto}
 @media (max-width:620px) {
   .billing-plans {grid-template-columns:1fr}
 }
@@ -4115,3 +4128,18 @@ dialog p:not(.eyebrow) {
     padding-top:0!important
   }
 }
+.commercial-journey-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:24px;margin:28px 0}
+.benefit-card{display:flex;flex-direction:column;align-items:flex-start;gap:16px;margin:0!important}
+.benefit-card h2,.benefit-card p{margin:0}.benefit-card>.btn{margin-top:auto}
+.commercial-spread-card{display:flex;flex-direction:column;align-items:flex-start;min-width:0}
+.commercial-spread-card>.spread-benefit{width:100%;margin-top:auto;padding:16px 0 0;border-top:1px solid var(--line)}
+.commercial-spread-card>.action-link{margin-bottom:20px}
+.commercial-spread-card>.spread-purchase{width:100%;margin-top:auto}
+.spread-purchase>summary{list-style:none;cursor:pointer;width:fit-content}
+.spread-purchase>summary::-webkit-details-marker{display:none}
+.spread-purchase>summary svg{transition:transform .18s ease}
+.spread-purchase[open]>summary svg{transform:rotate(90deg)}
+.spread-purchase>.spread-benefit{padding-top:16px;margin-top:20px;border-top:1px solid var(--line)}
+.spread-purchase:not([open])>.spread-benefit{display:none}
+.benefit-status{font-size:14px;line-height:1.6;color:var(--muted);margin:12px 0}
+.benefit-actions{display:flex;flex-direction:column;align-items:flex-start;gap:12px}.benefit-actions p{margin:0}.benefit-price{font-size:18px}

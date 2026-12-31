@@ -1,46 +1,42 @@
-const monthlyAmountCents = Number(process.env.ORI_PLUS_MONTHLY_CENTS || 2490);
-const annualAmountCents = Number(process.env.ORI_PLUS_ANNUAL_CENTS || 19990);
+import { commercialCatalog } from './billing-catalog.js';
+import { getBillingSalesState } from './billing-sales.js';
+import {getUnitProduct} from './unit-purchases.js';
+import {commercialPricing,paymentConstraints} from './payment-constraints.js';
 
-export const billingPlans = Object.freeze({
-  ori_plus_monthly: Object.freeze({
-    code: 'ori_plus_monthly',
-    name: 'Ori+ mensal',
-    description: 'Acesso mensal ao Ori+',
-    amountCents: monthlyAmountCents,
-    cycle: 'MONTHLY'
-  }),
-  ori_plus_annual: Object.freeze({
-    code: 'ori_plus_annual',
-    name: 'Ori+ anual',
-    description: 'Acesso anual ao Ori+',
-    amountCents: annualAmountCents,
-    cycle: 'YEARLY'
-  })
-});
+export const billingPlans = Object.freeze(Object.fromEntries(commercialCatalog.plans.map(plan => [plan.code, plan])));
+export const launchOffer = commercialCatalog.promotion;
 
-// Deliberately disabled until the launch offer is approved.
-export const launchOffer = Object.freeze({
-  enabled: false,
-  amountCents: null,
-  appliesTo: null
-});
-
-export function getBillingPlan(code) {
-  const plan = billingPlans[code];
-  if (!plan || !Number.isInteger(plan.amountCents) || plan.amountCents <= 0) {
+export function getBillingPlan(code, { now = new Date() } = {}) {
+  const plan = Object.hasOwn(billingPlans, code) ? billingPlans[code] : null;
+  const instant = now instanceof Date ? now.getTime() : NaN;
+  if (!plan || !Number.isFinite(instant)) {
     const error = new Error('Invalid billing plan.');
     error.code = 'invalid_billing_plan';
     throw error;
   }
-  return plan;
+  const promotional = instant >= Date.parse(launchOffer.startsAt) && instant < Date.parse(launchOffer.endsAt);
+  return {
+    ...plan, currency: commercialCatalog.currency, catalogVersion: commercialCatalog.version,
+    amountCents: promotional ? plan.launchAmountCents : plan.regularAmountCents,
+    priceId: `${plan.code}:${promotional ? launchOffer.code : 'regular'}:${commercialCatalog.version}`,
+    promotionCode: promotional ? launchOffer.code : null
+  };
 }
 
-export function planSummary() {
-  return Object.values(billingPlans).map(({ code, name, description, amountCents, cycle }) => ({
-    code,
-    name,
-    description,
-    amountCents,
-    cycle
-  }));
+export function planSummary(options) {
+  return commercialCatalog.plans.map(plan => getBillingPlan(plan.code, options));
+}
+
+export function getPublicBillingCatalog({ now = new Date(), env = process.env } = {}) {
+  const sales = getBillingSalesState({ now, env });
+  const approved=item=>item.pricingStatus==='approved'||env.ASAAS_ENVIRONMENT==='sandbox';
+  return {
+    version: commercialCatalog.version, currency: commercialCatalog.currency, timeZone: commercialCatalog.timeZone,
+    ...sales, promotion: commercialCatalog.promotion, free: commercialCatalog.free,
+    commercialPricing,paymentConstraints,
+    plans: sales.salesOpen ? planSummary({ now }).map(plan=>({...plan,availableForPurchase:approved(plan)})) : [],
+    products: commercialCatalog.products.map(product => product.amountCents>0
+      ? {...getUnitProduct(product.code),availableForPurchase:sales.salesOpen&&env.BILLING_UNIT_SALES_ENABLED==='true'&&approved(product)}
+      : {...product,availableForPurchase:false})
+  };
 }

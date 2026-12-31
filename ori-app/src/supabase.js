@@ -1,7 +1,14 @@
+import { createBillingCatalogClient } from './billing-catalog-client.js';
+
 const config = window.__TAROT_ORI_CONFIG__ || {};
 const supabaseUrl = String(config.supabaseUrl || '').trim();
 const supabasePublishableKey = String(config.supabasePublishableKey || '').trim();
 export const billingApiUrl = String(config.billingApiUrl || '').replace(/\/$/, '');
+const billingCatalogClient = createBillingCatalogClient({ url: billingApiUrl });
+
+export function fetchBillingCatalog(options) {
+  return billingCatalogClient.get(options);
+}
 
 let client;
 
@@ -161,7 +168,7 @@ export async function getCurrentSession() {
   return supabase.auth.getSession();
 }
 
-export async function createOriPlusCheckout(planCode) {
+export async function createOriPlusCheckout(planCode, priceId) {
   if (!billingApiUrl) throw new Error('billing_not_configured');
   const { data, error } = await getCurrentSession();
   if (error || !data?.session?.access_token) throw error || new Error('unauthenticated');
@@ -171,16 +178,34 @@ export async function createOriPlusCheckout(planCode) {
       authorization: `Bearer ${data.session.access_token}`,
       'content-type': 'application/json'
     },
-    body: JSON.stringify({ planCode })
+    body: JSON.stringify({ planCode, priceId })
   });
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const error = new Error(payload?.error || 'billing_failed');
-    error.code = payload?.error || 'billing_failed';
+    error.code = payload?.code || 'billing_failed';
     throw error;
   }
   return payload;
 }
+
+async function unitBillingRequest(path,body){
+ if(!billingApiUrl)throw new Error('billing_not_configured');
+ const {data,error}=await getCurrentSession();
+ if(error||!data?.session?.access_token)throw error||new Error('unauthenticated');
+ const response=await fetch(`${billingApiUrl}/v1/billing/${path}`,{
+  method:body?'POST':'GET',cache:'no-store',signal:AbortSignal.timeout(30000),
+  headers:{authorization:`Bearer ${data.session.access_token}`,'content-type':'application/json'},
+  ...(body?{body:JSON.stringify(body)}:{})});
+ const payload=await response.json().catch(()=>null);
+ if(!response.ok)throw Object.assign(Error(payload?.error||'billing_failed'),{code:payload?.code||'billing_failed'});
+ return payload;
+}
+export function createUnitCheckout(productCode,priceId,requestKey){return unitBillingRequest('unit-checkout',{productCode,priceId,requestKey});}
+export function fetchUnitOrder(orderId){return unitBillingRequest(`unit-orders/${encodeURIComponent(orderId)}`);}
+export function fetchSubscriptionOrder(orderId){return unitBillingRequest(`orders/${encodeURIComponent(orderId)}`);}
+export function fetchRefundPayments(){return unitBillingRequest('refunds');}
+export function requestPaymentRefund(paymentId,reason=''){return unitBillingRequest('refunds',{paymentId,reason});}
 
 export async function cancelOriPlusSubscription() {
   if (!billingApiUrl) throw new Error('billing_not_configured');
@@ -193,7 +218,7 @@ export async function cancelOriPlusSubscription() {
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const error = new Error(payload?.error || 'billing_cancel_failed');
-    error.code = payload?.error || 'billing_cancel_failed';
+    error.code = payload?.code || 'billing_cancel_failed';
     throw error;
   }
   return payload;
@@ -244,14 +269,9 @@ export async function fetchAccount() {
 
 export async function fetchBillingStatus() {
   const supabase = await getClient();
-  const user = await getCurrentUser(supabase);
-  const [entitlementResult, subscriptionResult] = await Promise.all([
-    supabase.from('entitlements').select('feature,status,paid_through_at,source,updated_at').eq('user_id', user.id).eq('feature', 'journey_ai').maybeSingle(),
-    supabase.from('subscriptions').select('provider,provider_subscription_id,status,current_period_end,updated_at').eq('user_id', user.id).eq('provider', 'asaas').order('updated_at', { ascending: false }).limit(1).maybeSingle()
-  ]);
-  if (entitlementResult.error) throw entitlementResult.error;
-  if (subscriptionResult.error) throw subscriptionResult.error;
-  return { entitlement: entitlementResult.data, subscription: subscriptionResult.data };
+  const {data,error}=await supabase.rpc('get_commercial_billing_status');
+  if(error)throw error;
+  return data;
 }
 
 export async function createDiaryEntry({ type, title, body, occurredAt, sourceReadingId = null, sourceQuestionId = null, campaignSlug = null }) {
@@ -370,6 +390,16 @@ export async function getLatestJourneyQuotaReservation(localDay = null) {
 export async function requestJourneyReport(reportType = 'deep', campaignSlug = null) {
   const supabase = await getClient();
   return supabase.rpc('request_journey_report', { p_report_type: reportType, p_campaign_slug: campaignSlug || null });
+}
+
+export async function fetchCommercialBenefits() {
+  const supabase = await getClient();
+  return supabase.rpc('get_account_commercial_benefits');
+}
+
+export async function retryCommercialJourney(reportId) {
+  const supabase = await getClient();
+  return supabase.rpc('retry_commercial_journey', { p_report_id: reportId });
 }
 
 export async function getJourneyReport(reportId) {
@@ -514,11 +544,11 @@ export function readableJourneyError(error) {
   const message = String(error?.message || '').toLowerCase();
   if (message.includes('entitlement_required')) return 'Esta Jornada faz parte do Ori+.';
   if (message.includes('campaign_participant_required')) return 'Entre na Jornada da campanha antes de continuar.';
-  if (message.includes('campaign_not_active') || message.includes('campaign_outside_window')) return 'Esta campanha nÃ£o estÃ¡ aberta para novas perguntas.';
-  if (message.includes('consent_required')) return 'Ative a autorizaÃ§Ã£o da Jornada no seu Perfil para continuar.';
-  if (message.includes('quota_reserved')) return 'VocÃª jÃ¡ fez uma pergunta da Jornada hoje. Tente novamente amanhÃ£.';
-  if (message.includes('source_not_allowed')) return 'Uma das fontes escolhidas nÃ£o estÃ¡ disponÃ­vel para esta Jornada.';
-  return 'NÃ£o foi possÃ­vel iniciar esta pergunta agora. Tente novamente em instantes.';
+  if (message.includes('campaign_not_active') || message.includes('campaign_outside_window')) return 'Esta campanha não está aberta para novas perguntas.';
+  if (message.includes('consent_required')) return 'Ative a autorização da Jornada no seu Perfil para continuar.';
+  if (message.includes('quota_reserved')) return 'Você já fez uma pergunta da Jornada hoje. Tente novamente amanhã.';
+  if (message.includes('source_not_allowed')) return 'Uma das fontes escolhidas não está disponível para esta Jornada.';
+  return 'Não foi possível iniciar esta pergunta agora. Tente novamente em instantes.';
 }
 
 export function readableReadingError(error) {
