@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {createPublicCatalogCache} from './lib/public-catalog-cache.mjs';
 import { confirmationReminderEmail, createConfirmationReminderSender } from './lib/confirmation-reminder.mjs';
+import {campaignClosingReminderEmail,createCampaignClosingReminderSender} from './lib/campaign-closing-reminder.mjs';
 
 const root = process.cwd();
 const sharedRoot = path.resolve(root, '..', 'shared');
@@ -19,6 +20,10 @@ const supabaseServiceRoleKey = process.env.SUPABASE_SECRET_KEY?.trim() || proces
 const sheetsWebhookUrl = process.env.WAITLIST_GOOGLE_SHEETS_WEBHOOK_URL?.trim() || '';
 const resendApiKey = process.env.RESEND_API_KEY?.trim() || '';
 const resendFromEmail = process.env.RESEND_FROM_EMAIL?.trim() || '';
+const closingReminders=createCampaignClosingReminderSender({
+  rpc:(name,body)=>supabaseAdmin(`rpc/${name}`,{method:'POST',body:JSON.stringify(body)}),
+  apiKey:resendApiKey,from:resendFromEmail,appUrl:publicAppUrl
+});
 const publicCatalogCache=createPublicCatalogCache({
   async loadVersion(){
     const rows=await supabaseAdmin('catalog_versions?select=id,version,status,published_at&status=eq.published&order=published_at.desc&limit=1');
@@ -577,6 +582,30 @@ http
         if (!hasInternalAccess(req)) return renderInternalAccess(res);
         const body = await readFile(path.resolve(root, 'confirmation-reminder.html'));
         return send(res, 200, body, {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+      }
+      if(pathname==='/internal/campaign-closing-reminder'&&req.method==='GET'){
+        if(!hasInternalAccess(req))return renderInternalAccess(res);
+        const body=await readFile(path.resolve(root,'campaign-closing-reminder.html'));
+        return send(res,200,body,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+      }
+      if(pathname==='/api/internal/campaign-closing-reminder'&&req.method==='POST'){
+        if(!hasInternalAccess(req)||!sameOriginRequest(req))return sendJson(res,403,{ok:false,code:'internal_access_required'});
+        const body=JSON.parse(await readBody(req)||'{}');
+        try{
+          if(body.action==='preview')return sendJson(res,200,{ok:true,stats:await closingReminders.stats(),email:campaignClosingReminderEmail({name:'[nome]'},publicAppUrl)});
+          if(body.action==='test')return sendJson(res,200,{ok:true,...await closingReminders.test(body.email)});
+          if(body.action==='send'){
+            const before=await closingReminders.stats();
+            if(!before?.send_open||!(await publicCampaignIsLive()))return sendJson(res,409,{ok:false,code:'closing_reminder_outside_window',stats:before});
+            if(Number(before.uncertain||0)>0)return sendJson(res,409,{ok:false,code:'closing_delivery_requires_review',stats:before});
+            const batch=await closingReminders.batch(10);
+            return sendJson(res,200,{ok:true,batch,stats:await closingReminders.stats()});
+          }
+          return sendJson(res,400,{ok:false,code:'invalid_action'});
+        }catch(error){
+          console.error('[campaign-closing-reminder]',error?.code||'request_failed');
+          return sendJson(res,503,{ok:false,code:'closing_reminder_unavailable'});
+        }
       }
       if (pathname === '/api/internal/confirmation-reminder' && req.method === 'POST') {
         if (!hasInternalAccess(req) || !sameOriginRequest(req)) return sendJson(res,403,{ok:false,code:'internal_access_required'});
