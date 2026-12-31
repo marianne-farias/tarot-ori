@@ -8,8 +8,8 @@ export function campaignExperienceActive({mode, original = false, preview = fals
   return !original && normalizeSiteMode(mode) === 'campaign' && status === 'active' && phase !== 'ended';
 }
 
-export function loginDestination({onboarded, campaign = false, preview = false}) {
-  return !onboarded ? 'listen' : campaign || preview ? 'campaign' : 'home';
+export function loginDestination({onboarded, campaign = false, preview = false, next = null}) {
+  return !onboarded ? 'listen' : campaign || preview ? 'campaign' : next === '/profile' ? 'profile' : 'home';
 }
 
 // This value comes from the web server, never from a URL parameter or user storage.

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { AsaasBillingService, verifyAsaasWebhookToken } from './asaas-billing.js';
 import { getPublicBillingCatalog } from './billing-config.js';
 import { assertBillingSalesOpen } from './billing-sales.js';
+import {createLaunchAnnouncementRunner} from './launch-announcement.js';
 
 function writeJson(res, status, payload, origin = '*') {
   res.writeHead(status, {
@@ -143,14 +144,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const host = process.env.HOST || '0.0.0.0';
   const billing = new AsaasBillingService();
   const server = createBillingServer({billing});
+  const announce=createLaunchAnnouncementRunner({service:billing});
+  const announcement=()=>announce().catch(error=>console.error('[launch-announcement]',error.code||error.message||'run_failed'));
+  const announcementTimer=setInterval(announcement,60000);announcementTimer.unref();
   const reconcile=()=>billing.reconcileSubscriptionPrices().catch(error=>console.error('[billing-repricing]',error.code||'retry_pending'));
   const priceTimer=setInterval(reconcile,30*60*1000);priceTimer.unref();
   const refunds=()=>billing.processRefundQueue().catch(error=>console.error('[billing-refund]',error.code||'retry_pending'));
   const refundTimer=setInterval(refunds,60000);refundTimer.unref();
-  server.on('close',()=>{clearInterval(priceTimer);clearInterval(refundTimer);});
+  server.on('close',()=>{clearInterval(priceTimer);clearInterval(refundTimer);clearInterval(announcementTimer);});
   server.listen(port, host, () => {
     console.log(`Tarot Ori billing: http://${host}:${server.address().port}`);
     void reconcile();
     void refunds();
+    void announcement();
   });
 }

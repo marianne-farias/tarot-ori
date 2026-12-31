@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {normalizeSiteMode,siteModeScript} from '../shared/site-mode.js';
+import {launchAnnouncementEmail} from '../backend/src/launch-announcement.js';
 import {createPublicCatalogCache} from './lib/public-catalog-cache.mjs';
 import { confirmationReminderEmail, createConfirmationReminderSender } from './lib/confirmation-reminder.mjs';
 import {campaignClosingReminderEmail,createCampaignClosingReminderSender} from './lib/campaign-closing-reminder.mjs';
@@ -589,6 +590,16 @@ http
         if (!hasInternalAccess(req)) return renderInternalAccess(res);
         const body = await readFile(path.resolve(root, 'confirmation-reminder.html'));
         return send(res, 200, body, {'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+      }
+      if(pathname==='/internal/launch-announcement'&&req.method==='GET'){
+        if(!hasInternalAccess(req))return renderInternalAccess(res);
+        const email=launchAnnouncementEmail({name:'[nome]'},publicAppUrl);
+        return send(res,200,email.html,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+      }
+      if(pathname==='/api/internal/launch-announcement'&&req.method==='POST'){
+        if(!hasInternalAccess(req)||!sameOriginRequest(req))return sendJson(res,403,{ok:false,code:'internal_access_required'});
+        try{return sendJson(res,200,{ok:true,stats:await supabaseAdmin('rpc/launch_announcement_status',{method:'POST',body:'{}'})});}
+        catch{return sendJson(res,503,{ok:false,code:'launch_announcement_status_unavailable'});}
       }
       if(pathname==='/internal/unconfirmed-closing-reminder'&&req.method==='GET'){
         if(!hasInternalAccess(req))return renderInternalAccess(res);

@@ -18,6 +18,10 @@ test('first listening and returning login follow the selected experience',()=>{
     assert.equal(loginDestination({onboarded:true,campaign}),mode==='app'?'home':'campaign');
   }
   assert.equal(loginDestination({onboarded:true,preview:true}),'campaign');
+  assert.equal(loginDestination({onboarded:true,next:'/profile'}),'profile');
+  assert.equal(loginDestination({onboarded:false,next:'/profile'}),'listen');
+  assert.equal(loginDestination({onboarded:true,campaign:true,next:'/profile'}),'campaign');
+  for(const next of ['https://attacker.test','//attacker.test','/trinca','/profile/unsafe'])assert.equal(loginDestination({onboarded:true,next}),'home');
 });
 
 test('runtime mode contains only a recognized server value',()=>{

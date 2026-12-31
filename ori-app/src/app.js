@@ -43,8 +43,18 @@ function toast(text){const el=document.querySelector('#toast');el.textContent=te
 function commit(){return true;}
 function appBasePath(){return location.pathname==='/trinca'||location.pathname.startsWith('/trinca/')?'/trinca':location.pathname==='/login'||location.pathname.startsWith('/login/')?'/login':'';}
 function isLoginEntry(){return appBasePath()==='/login';}
-function afterLoginRoute(){return loginDestination({onboarded:state.onboarded,campaign:campaignLocksHome(),preview:Boolean(internalCampaignPreview())});}
-function afterFirstListeningRoute(){return campaignLocksHome()||internalCampaignPreview()?'campaign':'home';}
+function requestedLoginReturn(){
+  if(window.__TAROT_ORI_SITE_MODE__!=='app')return null;
+  try{
+    const target=new URLSearchParams(location.search).get('next');
+    if(target==='/profile')sessionStorage.setItem('ori-login-return','/profile');
+    return sessionStorage.getItem('ori-login-return')==='/profile'?'/profile':null;
+  }catch{return new URLSearchParams(location.search).get('next')==='/profile'?'/profile':null;}
+}
+function loginRouteFor(onboarded){const destination=loginDestination({onboarded,campaign:campaignLocksHome(),preview:Boolean(internalCampaignPreview()),next:requestedLoginReturn()});if(destination==='profile'){try{sessionStorage.removeItem('ori-login-return');}catch{}}return destination;}
+function afterLoginRoute(){return loginRouteFor(state.onboarded);}
+function afterFirstListeningRoute(){return loginRouteFor(true);}
+requestedLoginReturn();
 const campaignPreviewPhases=new Set(['prelaunch','activation','analysis','closing','retention','ended']);
 function internalCampaignPreview(){if(appBasePath()!=='/trinca')return null;const value=new URLSearchParams(location.search).get('campaign-preview');return campaignPreviewPhases.has(value)?value:null;}
 function internalOriginalAppMode(){if(appBasePath()!=='/trinca'||internalCampaignPreview())return false;const params=new URLSearchParams(location.search);return params.get('ori-mode')==='original'||currentPathRoute().split('?')[0]==='home';}
