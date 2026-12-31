@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+ <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta name="robots" content="noindex,nofollow"><title>Encerramento · Envio interno</title>
+ <style>
+ :root{color-scheme:light;--paper:#fffdf8;--cream:#f5f0e6;--ink:#51483e;--muted:#786d61;--line:#ddcfb8;--accent:#a96843}
+ *{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font:16px/1.55 Arial,sans-serif}
+ main{width:min(calc(100% - 32px),900px);margin:32px auto;padding:32px;background:var(--paper);border:1px solid var(--line);border-radius:16px}
+ h1,h2{font-family:Georgia,serif;font-weight:400}h1{font-size:clamp(30px,6vw,46px);line-height:1.15;margin:12px 0 18px}h2{font-size:24px}
+ .eyebrow{font-size:12px;color:var(--accent);letter-spacing:.16em;text-transform:uppercase}p{color:var(--muted)}
+ .status,.stat{padding:14px;border:1px solid var(--line);border-radius:10px}.status{background:var(--cream)}
+ .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:22px 0}.stat{text-align:center}.stat strong{display:block;font-size:24px}.stat span{font-size:13px;color:var(--muted)}
+ .actions,.test{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:18px 0}label{display:grid;gap:6px;flex:1;min-width:200px;font-size:14px;color:var(--muted)}
+ button,input{font:inherit}button{padding:13px 22px;border:1px solid var(--line);border-radius:30px;background:transparent;color:var(--ink);cursor:pointer}
+ button.primary{background:var(--accent);border-color:var(--accent);color:white}button:disabled{opacity:.45;cursor:not-allowed}input{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink)}
+ iframe{width:100%;height:1250px;border:1px solid var(--line);border-radius:10px;background:var(--cream)}.note{font-size:13px;border-top:1px solid var(--line);padding-top:16px}#message{min-height:25px}
+ @media(max-width:600px){main{padding:22px 18px;margin:16px auto}.stats{grid-template-columns:repeat(2,1fr)}.actions button,.test button{width:100%}}
+ </style>
+</head>
+<body><main>
+ <p class="eyebrow">Trinca Studio · Envio manual · 31/12/2026</p>
+ <h1>Ainda dá tempo de entrar</h1>
+ <p>Envio de 31/12 para contas cadastradas que ainda não confirmaram o e-mail nem iniciaram sessão. Não inclui contas confirmadas nem contatos apenas da lista de espera. O botão do e-mail leva a /login para solicitar uma nova confirmação.</p>
+ <div id="status" class="status" role="status">Carregando a prévia…</div>
+ <div class="stats" aria-live="polite">
+  <div class="stat"><strong id="eligible">—</strong><span>elegíveis agora</span></div>
+  <div class="stat"><strong id="pending">—</strong><span>pendentes</span></div>
+  <div class="stat"><strong id="sent">—</strong><span>enviados</span></div>
+  <div class="stat"><strong id="failed">—</strong><span>falhas</span></div>
+  <div class="stat"><strong id="uncertain">—</strong><span>resultado incerto</span></div>
+  <div class="stat"><strong id="skipped">—</strong><span>ignorados</span></div>
+ </div>
+ <div class="test"><label>Enviar um teste para<input id="test-email" type="email" placeholder="seu@email.com" autocomplete="email"></label><button id="test">Enviar teste</button></div>
+ <div class="actions"><button id="refresh">Atualizar prévia</button><button id="send" class="primary" disabled>Enviar próximo lote de até 10</button></div>
+ <p id="message" role="status" aria-live="polite"></p>
+ <h2>Prévia do e-mail</h2><p><strong>Assunto:</strong> <span id="subject"></span><br><strong>Pré-cabeçalho:</strong> <span id="preheader"></span></p>
+ <iframe id="email-preview" title="Prévia do e-mail de encerramento" sandbox=""></iframe>
+ <p class="note">O envio não é automático. Cada destinatário é conferido novamente antes do disparo. Contas que confirmarem o e-mail ou iniciarem sessão são ignoradas. Lotes de até 10, com bloqueio de duplicidade e pausa se o resultado for incerto. O disparo para a lista só fica disponível em 31/12, no horário de Brasília, enquanto a campanha estiver ativa.</p>
+</main>
+<script>
+const el=id=>document.getElementById(id);let busy=false,stats=null;
+const number=value=>Number(value||0).toLocaleString('pt-BR');
+function updateStats(value){stats=value;for(const key of ['eligible','pending','sent','failed','uncertain','skipped'])el(key).textContent=number(stats[key]);}
+function buttons(){el('refresh').disabled=busy;el('test').disabled=busy;el('send').disabled=busy||!stats?.send_open||Number(stats?.pending||0)===0||Number(stats?.uncertain||0)>0;}
+async function request(action,extra={}){
+ if(busy)return;busy=true;buttons();el('message').textContent=action==='send'?'Enviando o lote…':action==='test'?'Enviando teste…':'Atualizando a prévia…';
+ try{
+  const response=await fetch('/api/internal/unconfirmed-closing-reminder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra})});
+  const result=await response.json();if(result.stats)updateStats(result.stats);
+  if(!response.ok||!result.ok)throw Error(result.code==='unconfirmed_closing_reminder_outside_window'?'O disparo fica disponível somente em 31/12 com a campanha ativa.':result.code==='unconfirmed_closing_delivery_requires_review'?'Há um envio incerto. Confira o resultado no Resend antes de continuar.':'Não foi possível concluir. Confira se a migration foi aplicada e as configurações de envio estão disponíveis.');
+  if(result.email){el('subject').textContent=result.email.subject;el('preheader').textContent=result.email.preheader;el('email-preview').srcdoc=result.email.html;}
+  el('status').textContent=stats?.send_open?`${number(stats.eligible)} contas elegíveis agora. O envio é manual.`:'Disparo fechado. Disponível somente em 31/12 com a campanha ativa.';
+  el('message').textContent=action==='test'?'Teste enviado. Confira a caixa de entrada.':result.batch?`Lote: ${number(result.batch.sentNow)} enviados, ${number(result.batch.skippedNow)} ignorados, ${number(result.batch.failedNow)} falhas e ${number(result.batch.uncertainNow)} incertos.`:'Prévia atualizada. Nenhum e-mail foi enviado.';
+ }catch(error){el('message').textContent=error.message;}
+ finally{busy=false;buttons();}
+}
+el('refresh').onclick=()=>request('preview');el('test').onclick=()=>request('test',{email:el('test-email').value});
+el('send').onclick=()=>{if(confirm('Enviar até 10 lembretes para contas que ainda não confirmaram o e-mail?'))void request('send');};
+void request('preview');
+</script>
+</body></html>
