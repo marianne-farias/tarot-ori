@@ -2,7 +2,7 @@ import {getBillingSalesState} from './billing-sales.js';
 import {escapeHTML as esc} from '../../shared/html.js';
 
 export const launchAnnouncementId='subscriptions-launch-20270101';
-export const launchAnnouncementStartsAt='2027-01-01T04:00:00.000Z';
+export const launchAnnouncementStartsAt='2027-01-01T15:30:00.000Z';
 export const launchAnnouncementEndsAt='2027-01-02T03:00:00.000Z';
 
 export function launchAnnouncementEmail({name=''}={},appUrl='https://tarotori.com.br'){

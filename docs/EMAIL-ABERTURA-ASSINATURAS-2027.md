@@ -1,6 +1,10 @@
 # E-mail automático de abertura das assinaturas
 
-Definido pela responsável: **01/01/2027, 01h, America/Sao_Paulo** (04h UTC).
+Definido pela responsável: **01/01/2027, 12h30, America/Sao_Paulo** (15h30 UTC).
+Remarcado em 01/01 após a virada do app mudar para 12h. A migration
+`202701010001_reschedule_launch_announcement.sql` atualiza o bloqueio no banco
+sem apagar a fila ou recriar destinatários. Antes da alteração, a conferência
+mostrou zero envios e nenhuma fila preparada.
 Destinatários: lista de espera com consentimento registrado + contas cadastradas,
 inclusive não confirmadas. Um único endereço normalizado recebe um único envio.
 Contas excluídas/inativas ou bloqueadas são excluídas da seleção quando identificáveis.
@@ -12,14 +16,14 @@ O serviço billing verifica uma vez por minuto, e também após iniciar:
 1. `LAUNCH_ANNOUNCEMENT_ENABLED=true`.
 2. Ambiente Asaas `production`, `PUBLIC_SITE_MODE=app` e vendas abertas.
 3. Site publicado em `/login` com modo `app` (não apenas variável do billing).
-4. Horário entre 01/01 às 01h e 02/01 às 00h, em Brasília.
+4. Horário entre 01/01 às 12h30 e 02/01 às 00h, em Brasília.
 
 Somente depois dessas verificações, o banco congela a base e cria a fila. Se a
-virada for mais tarde que 01h, aguarda até a abertura, dentro do dia 01/01.
-Se o app já estiver aberto antes de 01h, aguarda o horário. Não há disparo à meia-noite.
+virada for mais tarde que 12h30, aguarda até a abertura, dentro do dia 01/01.
+Se o app já estiver aberto antes de 12h30, aguarda o horário. Não há disparo à meia-noite.
 
 Os envios são graduais, em lotes de até dez por minuto, com intervalo entre
-mensagens. 01h é o início, não a promessa de entrega simultânea a todos.
+mensagens. 12h30 é o início, não a promessa de entrega simultânea a todos.
 Reiniciar o billing não recria a base nem reenvia mensagens aceitas pelo Resend.
 O status `sent` significa aceitação pelo provedor; entrega na caixa depende do provedor.
 
@@ -37,7 +41,7 @@ As filas financeiras e o worker de leituras são independentes desse disparo.
 5. Manter a campanha até o momento da virada. A flag pode ficar preparada antes:
    modo campanha ou vendas fechadas impedem criar a fila e enviar.
 6. Quando a responsável alterar `PUBLIC_SITE_MODE=app` e aplicar os deploys, o
-   disparo aguardará 01h. Não é necessário manter um computador ou painel aberto.
+   disparo aguardará 12h30. Não é necessário manter um computador ou painel aberto.
 
 Prévia protegida, após publicação: `https://tarotori.com.br/internal/launch-announcement`.
 O botão aponta para `/login?next=%2Fprofile`. O destino permitido é somente Perfil;

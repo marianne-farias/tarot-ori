@@ -4,14 +4,14 @@ import {launchAnnouncementEmail,launchAnnouncementOpen,createLaunchAnnouncementR
 
 const env={ASAAS_ENVIRONMENT:'production',PUBLIC_SITE_MODE:'app',BILLING_SALES_ENABLED:'true',
   LAUNCH_ANNOUNCEMENT_ENABLED:'true',RESEND_API_KEY:'test-only',RESEND_FROM_EMAIL:'Tarot Ori <test@example.test>'};
-const now=()=>new Date('2027-01-01T04:00:00Z');
-test('opening announcement waits for 01h Sao Paulo, official app, explicit enable and open sales',()=>{
+const now=()=>new Date('2027-01-01T15:30:00Z');
+test('opening announcement waits for 12h30 Sao Paulo, official app, explicit enable and open sales',()=>{
   assert.equal(launchAnnouncementOpen({env,now:now()}),true);
   for(const [key,value] of [['PUBLIC_SITE_MODE','campaign'],['ASAAS_ENVIRONMENT','sandbox'],['BILLING_SALES_ENABLED','false'],['LAUNCH_ANNOUNCEMENT_ENABLED','false']]){
     assert.equal(launchAnnouncementOpen({env:{...env,[key]:value},now:now()}),false);
   }
-  for(const time of ['2027-01-01T03:59:59.999Z','2027-01-02T03:00:00Z'])assert.equal(launchAnnouncementOpen({env,now:new Date(time)}),false);
-  assert.equal(launchAnnouncementOpen({env,now:new Date('2027-01-01T10:00:00Z')}),true);
+  for(const time of ['2027-01-01T04:00:00Z','2027-01-01T15:00:00Z','2027-01-01T15:29:59.999Z','2027-01-02T03:00:00Z'])assert.equal(launchAnnouncementOpen({env,now:new Date(time)}),false);
+  assert.equal(launchAnnouncementOpen({env,now:new Date('2027-01-01T16:00:00Z')}),true);
 });
 test('approved copy preserves prices, economy, free offering and safe login-to-profile CTA',()=>{
   const mail=launchAnnouncementEmail({name:'<Marianne>'});
